@@ -1,46 +1,66 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from "react";
 import Cookies from "js-cookie";
-import { api } from "@/lib/api";
+import { logisticsApi } from "@/lib/logisticsApi";
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_COOKIE } from "@/lib/api";
+import { getDashboardRoute, hasAnyRole, isAdmin, isCustomer, isDriver } from "@/lib/auth";
 
 const AuthContext = createContext();
+const getInitialSession = () => {
+    const savedSession = Cookies.get(SESSION_COOKIE);
+    if (!savedSession) {
+        return null;
+    }
+
+    try {
+        return JSON.parse(savedSession);
+    } catch {
+        Cookies.remove(SESSION_COOKIE);
+        Cookies.remove(ACCESS_TOKEN_COOKIE);
+        return null;
+    }
+};
 
 export function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [user, setUser] = useState(getInitialSession);
+    const [loading] = useState(false);
 
-    useEffect(() => {
-        const savedUser = Cookies.get("user");
-        if (savedUser) {
-            setUser(JSON.parse(savedUser));
+    const login = async (email, password, role = "customer") => {
+        const result = await logisticsApi.login({ email, password }, role);
+        const accessToken = result?.accessToken;
+        const userData = logisticsApi.decodeAccessToken(accessToken);
+        const session = {
+            ...(userData || {}),
+            accessToken,
+            refreshToken: result?.refreshToken,
+            accessTokenExpiresAtUtc: result?.accessTokenExpiresAtUtc,
+            refreshTokenExpiresAtUtc: result?.refreshTokenExpiresAtUtc,
+        };
+
+        setUser(session);
+        Cookies.set(SESSION_COOKIE, JSON.stringify(session), { expires: 7 });
+        Cookies.set(ACCESS_TOKEN_COOKIE, accessToken, { expires: 7 });
+        if (result?.refreshToken) {
+            Cookies.set(REFRESH_TOKEN_COOKIE, result.refreshToken, { expires: 14 });
         }
-        setLoading(false);
-    }, []);
 
-    const login = async (email, password) => {
-        const result = await api.post("/Account/login", { email, password });
-        // Assuming the API returns user object and token
-        // If it only returns token, we might need a separate call or just store the token
-        const userData = result.user || result;
-        setUser(userData);
-        Cookies.set("user", JSON.stringify(userData), { expires: 7 });
-        Cookies.set("token", result.token, { expires: 7 });
-        return result;
+        return session;
     };
 
     const signup = async (data) => {
-        return await api.post("/Account/signup", data);
+        return logisticsApi.registerCustomer(data);
     };
 
     const driverSignup = async (data) => {
-        return await api.post("/Account/driver-signup", data);
+        return logisticsApi.registerDriver(data);
     };
 
     const logout = () => {
         setUser(null);
-        Cookies.remove("user");
-        Cookies.remove("token");
+        Cookies.remove(SESSION_COOKIE);
+        Cookies.remove(ACCESS_TOKEN_COOKIE);
+        Cookies.remove(REFRESH_TOKEN_COOKIE);
     };
 
     return (
@@ -51,3 +71,4 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+export { getDashboardRoute, hasAnyRole, isAdmin, isCustomer, isDriver };

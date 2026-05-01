@@ -20,7 +20,7 @@ import {
     Users
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api } from "@/lib/api";
+import { logisticsApi } from "@/lib/logisticsApi";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
 
@@ -36,22 +36,11 @@ export default function OrganizationsPage() {
 
     const fetchOrganizations = async () => {
         try {
-            const data = await api.get("/Organization/all");
-            const orgs = Array.isArray(data) ? data : data.organizations || [];
-            // Adding mock status for UI variety since it might not be in API yet
-            const enrichedOrgs = orgs.map(o => ({
-                ...o,
-                status: o.id === "1" ? "Active" : o.id === "2" ? "Pending" : "Active"
-            }));
-            setOrganizations(enrichedOrgs);
+            const data = await logisticsApi.getOrganizationsWithDetails();
+            setOrganizations(data);
         } catch (error) {
-            console.error(error);
-            setOrganizations([
-                { id: "1", name: "Lagos Logistics", email: "info@lagoslog.com", address: "Victoria Island, Lagos", phoneNumber: "+234 800 123 4567", unitsCount: 12, status: "Active" },
-                { id: "2", name: "Abuja Freight", email: "ops@abujafreight.com", address: "Maitama, Abuja", phoneNumber: "+234 900 765 4321", unitsCount: 8, status: "Pending" },
-                { id: "3", name: "Port Harcourt Delivery", email: "ship@phdelivery.net", address: "GRA, Port Harcourt", phoneNumber: "+234 700 999 8888", unitsCount: 5, status: "Active" },
-                { id: "4", name: "Kano Swift Move", email: "kmove@gmail.com", address: "Kofar Nassarawa, Kano", phoneNumber: "+234 811 000 1122", unitsCount: 3, status: "Inactive" }
-            ]);
+            toast.error(error.message || "Failed to load organizations");
+            setOrganizations([]);
         } finally {
             setLoading(false);
         }
@@ -141,7 +130,7 @@ export default function OrganizationsPage() {
 
             {/* Filter Tabs */}
             <div className="flex overflow-x-auto scrollbar-hide gap-2 p-1.5 bg-neutral-100 dark:bg-neutral-800/50 w-full md:w-fit rounded-[20px] border border-neutral-200 dark:border-neutral-800">
-                {["All", "Active", "Pending", "Inactive"].map((status) => (
+                {["All", "Active", "Inactive"].map((status) => (
                     <button
                         key={status}
                         onClick={() => setActiveStatus(status)}
@@ -197,19 +186,16 @@ export default function OrganizationsPage() {
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex items-center gap-2 text-neutral-500 font-bold text-[10px] uppercase tracking-wider">
                                                         <MapPin size={12} className="text-primary-600" />
-                                                        <span className="truncate max-w-[150px]">{org.address.split(',')[0]}</span>
+                                                        <span className="truncate max-w-[150px]">{org.address.split(',')[0] || "No address"}</span>
                                                     </div>
-                                                    <span className="text-[10px] text-neutral-400 ml-5">{org.address.split(',')[1] || ''}</span>
+                                                    <span className="text-[10px] text-neutral-400 ml-5">{org.address.split(',')[1] || ""}</span>
                                                 </div>
                                             </td>
                                             <td className="px-6 md:px-8 py-6">
                                                 <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest inline-flex items-center gap-1.5 ${org.status === 'Active' ? 'bg-green-100 text-green-600 dark:bg-green-900/20' :
-                                                    org.status === 'Pending' ? 'bg-orange-100 text-orange-600 dark:bg-orange-900/20' :
-                                                        'bg-neutral-100 text-neutral-600 dark:bg-neutral-800'
+                                                    'bg-neutral-100 text-neutral-600 dark:bg-neutral-800'
                                                     }`}>
-                                                    <div className={`w-1.5 h-1.5 rounded-full ${org.status === 'Active' ? 'bg-green-500' :
-                                                        org.status === 'Pending' ? 'bg-orange-500' : 'bg-neutral-400'
-                                                        }`} />
+                                                    <div className={`w-1.5 h-1.5 rounded-full ${org.status === 'Active' ? 'bg-green-500' : 'bg-neutral-400'}`} />
                                                     {org.status}
                                                 </span>
                                             </td>

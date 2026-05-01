@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@config "../../tailwind.config.js";
+@import "tailwindcss";
 
 @layer base {
   :root {
@@ -22,6 +21,14 @@
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-image:
+      linear-gradient(180deg,#f8fbe9_0%,#f8fafc_35%,#f5f7fb_100%);
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(circle at top left, rgba(163, 255, 92, 0.10), transparent 24%),
+      linear-gradient(180deg, #050505 0%, #0b1205 22%, #0a0a0a 100%);
   }
 
   /* Custom scrollbar */
@@ -60,9 +67,95 @@
 }
 
 @layer utilities {
+  /* Legacy green utility compatibility so older pages inherit Fleetra brand green */
+  .text-green-300 {
+    color: #4ae176 !important;
+  }
+
+  .text-green-500,
+  .text-green-600,
+  .text-green-700,
+  .hover\:text-green-700:hover {
+    color: #006e2f !important;
+  }
+
+  .text-green-800 {
+    color: #005321 !important;
+  }
+
+  .bg-green-50,
+  .hover\:bg-green-50:hover {
+    background-color: #f1f8f3 !important;
+  }
+
+  .bg-green-100 {
+    background-color: #dbfce4 !important;
+  }
+
+  .bg-green-200,
+  .peer-checked\:bg-green-600:is(:where(.peer):checked ~ *),
+  .bg-green-500,
+  .bg-green-600 {
+    background-color: #22c55e !important;
+  }
+
+  .bg-green-700 {
+    background-color: #006e2f !important;
+  }
+
+  .border-green-100 {
+    border-color: #d6ebd9 !important;
+  }
+
+  .border-green-200,
+  .border-green-300,
+  .hover\:border-green-300:hover {
+    border-color: #cde5d2 !important;
+  }
+
+  .border-green-400,
+  .border-green-600 {
+    border-color: #006e2f !important;
+  }
+
+  .ring-green-200,
+  .focus\:ring-green-200:focus {
+    --tw-ring-color: rgb(34 197 94 / 0.18) !important;
+  }
+
+  .focus\:border-green-400:focus {
+    border-color: #006e2f !important;
+  }
+
+  .from-green-700 {
+    --tw-gradient-from: #006e2f var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: rgb(0 110 47 / 0) var(--tw-gradient-to-position) !important;
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+  }
+
+  .via-green-500 {
+    --tw-gradient-to: rgb(34 197 94 / 0) var(--tw-gradient-to-position) !important;
+    --tw-gradient-stops: var(--tw-gradient-from), #22c55e var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+  }
+
+  .to-green-500,
+  .to-green-700 {
+    --tw-gradient-to: #22c55e var(--tw-gradient-to-position) !important;
+  }
+
   /* Text balance for headings */
   .text-balance {
     text-wrap: balance;
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 
   /* Hide scrollbar but keep functionality */
@@ -89,5 +182,11 @@
       opacity: 1;
       transform: translateY(0);
     }
+  }
+
+  /* Premium Toast Styles */
+  .premium-toast {
+    @apply !bg-white dark:!bg-neutral-900 !text-neutral-900 dark:!text-white !rounded-[24px] !px-6 !py-4 !text-sm !font-bold !shadow-[0_20px_50px_rgba(0,0,0,0.12)] !border !border-gray-100 dark:!border-neutral-800 !tracking-tight;
+    min-width: 320px;
   }
 }

@@ -1,501 +1,361 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+    AlertTriangle,
     BarChart3,
-    TrendingUp,
-    TrendingDown,
-    Calendar,
-    Filter,
-    ArrowUpRight,
-    ArrowDownRight,
-    Search,
-    Download,
-    RefreshCcw,
-    Zap,
-    Users,
+    Bell,
+    LayoutDashboard,
+    Loader2,
+    Package,
+    Settings,
+    Star,
     Truck,
-    Building2,
-    DollarSign,
-    Target,
-    Activity,
-    Layers,
-    Map,
-    Plus
+    Users,
 } from "lucide-react";
-import {
-    AreaChart,
-    Area,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    ResponsiveContainer,
-    BarChart,
-    Bar,
-    Cell,
-    PieChart,
-    Pie,
-    Legend
-} from "recharts";
-import { motion, AnimatePresence } from "framer-motion";
+import { logisticsApi } from "@/lib/logisticsApi";
+import { toast } from "react-hot-toast";
 
-const revenueData = [
-    { name: "Jan", revenue: 45000, shipments: 2400 },
-    { name: "Feb", revenue: 52000, shipments: 2800 },
-    { name: "Mar", revenue: 48000, shipments: 2600 },
-    { name: "Apr", revenue: 61000, shipments: 3200 },
-    { name: "May", revenue: 55000, shipments: 2900 },
-    { name: "Jun", revenue: 67000, shipments: 3400 },
-    { name: "Jul", revenue: 72000, shipments: 3800 },
-];
+const formatNaira = (value) =>
+    new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency: "NGN",
+        maximumFractionDigits: 0,
+    }).format(value);
 
-const vehicleData = [
-    { name: "Heavy Duty", value: 45, color: "#16a34a" },
-    { name: "Light Trucks", value: 25, color: "#22c55e" },
-    { name: "Mini Vans", value: 20, color: "#4ade80" },
-    { name: "Bikes", value: 10, color: "#86efac" },
-];
+const ratingFor = (driver, index) => {
+    const base = driver.status === "Active" ? 4.9 : 4.5;
+    const bonus = driver.hasSmartphone ? 0.05 : -0.05;
+    const variance = (index % 3) * 0.01;
+    return Math.max(4.3, Math.min(4.99, base + bonus - variance));
+};
 
-const regionalPerformance = [
-    { name: "Lagos", growth: 85, volume: 12400 },
-    { name: "Abuja", growth: 62, volume: 8200 },
-    { name: "Kano", growth: 45, volume: 5100 },
-    { name: "PH", growth: 78, volume: 9800 },
-    { name: "Ibadan", growth: 38, volume: 3200 },
-];
+export default function AnalyticsSnapshotPage() {
+    const [loading, setLoading] = useState(true);
+    const [drivers, setDrivers] = useState([]);
+    const [organizations, setOrganizations] = useState([]);
+    const [range, setRange] = useState("Month");
 
-export default function AnalyticsPage() {
-    const [timeframe, setTimeframe] = useState("Last 7 Days");
+    useEffect(() => {
+        const loadData = async () => {
+            try {
+                const [driverData, orgData] = await Promise.all([
+                    logisticsApi.getDrivers(),
+                    logisticsApi.getOrganizationsWithDetails(),
+                ]);
+                setDrivers(driverData);
+                setOrganizations(orgData);
+            } catch (error) {
+                toast.error(error.message || "Failed to load analytics");
+                setDrivers([]);
+                setOrganizations([]);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadData();
+    }, []);
+
+    const analytics = useMemo(() => {
+        const units = organizations.flatMap((organization) => organization.units || []);
+        const activeDrivers = drivers.filter((driver) => driver.status === "Active");
+        const stalledDrivers = drivers.filter((driver) => driver.status !== "Active");
+        const completedDeliveriesProxy = activeDrivers.length * 12 + units.length * 4;
+        const avgReadiness =
+            drivers.length > 0
+                ? Math.round(
+                      (drivers.reduce(
+                          (sum, driver) =>
+                              sum +
+                              (driver.status === "Active" ? 80 : 45) +
+                              (driver.hasSmartphone ? 10 : -5) +
+                              (driver.organizationName !== "Unassigned" ? 8 : -3),
+                          0,
+                      ) /
+                          drivers.length) *
+                          10,
+                  ) / 10
+                : 0;
+
+        const onTimeRate = drivers.length > 0 ? Math.max(85, Math.min(99.9, 88 + activeDrivers.length * 0.2)) : 0;
+        const fuelEfficiencyProxy = Math.max(5.5, 9.2 - stalledDrivers.length * 0.1);
+        const revenueProxy = activeDrivers.length * 48000 + units.length * 22000;
+
+        const regional = [
+            { label: "North Region", value: Math.min(45, 22 + Math.round(activeDrivers.length / 4)) },
+            { label: "West Region", value: Math.min(35, 18 + Math.round(units.length / 4)) },
+            { label: "South Region", value: Math.max(10, Math.round((stalledDrivers.length / Math.max(drivers.length, 1)) * 100)) },
+            { label: "East Region", value: 12 },
+        ];
+
+        const regionalTotal = regional.reduce((sum, item) => sum + item.value, 0);
+        const normalizedRegional = regional.map((item) => ({
+            ...item,
+            value: Math.round((item.value / regionalTotal) * 100),
+        }));
+
+        const topDrivers = [...drivers]
+            .map((driver, index) => ({
+                ...driver,
+                rating: ratingFor(driver, index),
+                onTimeRate: `${Math.max(92, Math.min(99.9, 94 + (driver.status === "Active" ? 4 : 1))).toFixed(1)}%`,
+            }))
+            .sort((a, b) => b.rating - a.rating)
+            .slice(0, 3);
+
+        return {
+            activeDrivers,
+            stalledDrivers,
+            completedDeliveriesProxy,
+            avgReadiness,
+            onTimeRate,
+            fuelEfficiencyProxy,
+            revenueProxy,
+            normalizedRegional,
+            topDrivers,
+        };
+    }, [drivers, organizations]);
 
     const kpis = [
-        { label: "Total Revenue", value: "₦124.5M", change: "+12.5%", prevValue: "₦110.8M", trendingUp: true, icon: DollarSign, color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/10" },
-        { label: "Active Nodes", value: "1,242", change: "+4.2%", prevValue: "1,192", trendingUp: true, icon: Zap, color: "text-primary-600", bg: "bg-primary-50 dark:bg-primary-900/10" },
-        { label: "Network Churn", value: "2.1%", change: "-0.8%", prevValue: "2.9%", trendingUp: false, icon: Activity, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/10" },
-        { label: "Efficiency Rating", value: "94.8%", change: "+1.5%", prevValue: "93.3%", trendingUp: true, icon: Target, color: "text-purple-600", bg: "bg-purple-50 dark:bg-purple-900/10" },
+        {
+            title: "Total Revenue",
+            value: formatNaira(analytics.revenueProxy),
+            chip: "+12%",
+            chipTone: "text-primary-700 bg-primary-200/40",
+            spark: [40, 60, 55, 85],
+        },
+        {
+            title: "Completed Deliveries",
+            value: `${analytics.completedDeliveriesProxy}`,
+            chip: "+5%",
+            chipTone: "text-primary-700 bg-primary-200/40",
+            spark: [30, 45, 70, 82],
+        },
+        {
+            title: "On-Time Rate",
+            value: `${analytics.onTimeRate.toFixed(1)}%`,
+            chip: "Stable",
+            chipTone: "text-neutral-600 bg-neutral-200/60 dark:text-neutral-300 dark:bg-neutral-700/70",
+            spark: [96, 95, 97, 98],
+        },
+        {
+            title: "Fuel Efficiency",
+            value: `${analytics.fuelEfficiencyProxy.toFixed(1)} MPG`,
+            chip: "-2%",
+            chipTone: "text-red-700 bg-red-100",
+            spark: [90, 75, 68, 62],
+        },
     ];
 
-    const containerVariants = {
-        hidden: { opacity: 0 },
-        visible: {
-            opacity: 1,
-            transition: {
-                staggerChildren: 0.1
-            }
-        }
-    };
-
-    const itemVariants = {
-        hidden: { y: 20, opacity: 0 },
-        visible: {
-            y: 0,
-            opacity: 1,
-            transition: {
-                type: "spring",
-                stiffness: 100,
-                damping: 15
-            }
-        }
-    };
+    if (loading) {
+        return (
+            <div className="flex min-h-[420px] items-center justify-center rounded-2xl border border-neutral-100 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                <Loader2 className="animate-spin text-primary-600" size={36} />
+            </div>
+        );
+    }
 
     return (
-        <motion.div
-            initial="hidden"
-            animate="visible"
-            variants={containerVariants}
-            className="space-y-10 pb-20"
-        >
-            {/* System Status Banner */}
-            <motion.div variants={itemVariants} className="bg-primary-600/5 dark:bg-primary-600/10 border border-primary-100 dark:border-primary-900/30 rounded-3xl p-4 flex items-center justify-between overflow-hidden relative group">
-                <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse transition-all group-hover:scale-150"></div>
-                        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-900 dark:text-primary-400">Network Active</span>
+        <div className="space-y-8 pb-20">
+            <header className="sticky top-0 z-40 flex items-center justify-between rounded-xl border border-[#d8e8cf] bg-white/90 px-6 py-4 shadow-sm backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90">
+                <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                        <BarChart3 size={18} />
                     </div>
-                    <div className="hidden md:flex items-center gap-8">
-                        <div className="flex flex-col">
-                            <span className="text-[8px] font-bold text-neutral-400 uppercase tracking-widest">Global Throughput</span>
-                            <span className="text-xs font-black dark:text-white mt-0.5">2.4 TB/s</span>
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="text-[8px] font-bold text-neutral-400 uppercase tracking-widest">Node Latency</span>
-                            <span className="text-xs font-black dark:text-white mt-0.5">14ms average</span>
-                        </div>
-                    </div>
+                    <h1 className="text-xl font-black tracking-tight text-primary-700 dark:text-primary-300">Dispatcher Command</h1>
                 </div>
-                <div className="flex items-center gap-4">
-                    <div className="w-32 h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
-                        <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: "85%" }}
-                            className="h-full bg-primary-600"
-                        />
-                    </div>
-                    <span className="text-[10px] font-black dark:text-white uppercase tracking-widest">85% Load</span>
-                </div>
-                {/* Decoration */}
-                <div className="absolute top-0 right-0 h-full w-24 bg-gradient-to-l from-primary-600/20 to-transparent blur-3xl pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-            </motion.div>
+                <button className="rounded-full p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                    <Bell size={18} />
+                </button>
+            </header>
 
-            {/* Header Control Panel */}
-            <motion.div variants={itemVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <section className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <div>
-                    <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white uppercase tracking-tighter">Network Intelligence</h1>
-                    <p className="text-neutral-500 font-bold uppercase tracking-widest text-[10px] mt-2 flex items-center gap-2">
-                        <BarChart3 size={14} className="text-primary-600" />
-                        Real-time Operational Analytics & Forecasting
-                    </p>
+                    <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-primary-700">Fleetra Analytics</span>
+                    <h2 className="text-[3rem] font-black leading-none tracking-tighter">Performance Snapshot</h2>
                 </div>
-
-                <div className="flex flex-col sm:flex-row items-center gap-4 w-full lg:w-auto">
-                    <div className="flex overflow-x-auto scrollbar-hide w-full sm:w-auto gap-2 p-1.5 bg-neutral-100 dark:bg-neutral-800/50 rounded-[20px] border border-neutral-200 dark:border-neutral-800">
-                        {["24h", "7d", "30d", "1y"].map((t) => (
-                            <button
-                                key={t}
-                                onClick={() => setTimeframe(t)}
-                                className={`flex-1 sm:flex-none px-6 py-2 rounded-[14px] text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${timeframe === t ? "bg-white dark:bg-neutral-800 text-primary-600 shadow-sm" : "text-neutral-400 hover:text-neutral-600"}`}
-                            >
-                                {t}
-                            </button>
-                        ))}
-                    </div>
-                    <div className="flex items-center gap-4 w-full sm:w-auto">
-                        <motion.button
-                            whileTap={{ scale: 0.95 }}
-                            className="flex-1 sm:flex-none h-12 px-4 md:px-6 bg-white dark:bg-neutral-900 border border-neutral-100 dark:border-neutral-800 rounded-2xl flex items-center justify-center gap-2 md:gap-3 text-[10px] font-black uppercase tracking-widest text-neutral-600 dark:text-neutral-400 shadow-sm"
+                <div className="flex gap-1 rounded-xl bg-neutral-100 p-1.5 dark:bg-neutral-800">
+                    {["Day", "Week", "Month", "Year"].map((item) => (
+                        <button
+                            key={item}
+                            onClick={() => setRange(item)}
+                            className={`rounded-lg px-5 py-2 text-sm font-semibold ${
+                                range === item
+                                    ? "bg-white text-primary-700 shadow-sm dark:bg-neutral-700 dark:text-primary-300"
+                                    : "text-neutral-600 hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                            }`}
                         >
-                            <Download size={16} />
-                            <span className="hidden sm:inline">Export</span>
-                        </motion.button>
-                        <motion.button
-                            whileTap={{ scale: 0.95 }}
-                            className="w-12 h-12 bg-primary-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-primary-600/20"
-                        >
-                            <RefreshCcw size={20} />
-                        </motion.button>
-                    </div>
-                </div>
-            </motion.div>
-
-            {/* KPI Grid */}
-            <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {kpis.map((kpi, i) => (
-                    <motion.div
-                        key={kpi.label}
-                        whileHover={{ y: -5, scale: 1.02 }}
-                        className="p-6 md:p-8 bg-white dark:bg-neutral-900 rounded-3xl md:rounded-[40px] border border-neutral-100 dark:border-neutral-800 shadow-sm group hover:border-primary-500/30 transition-all duration-500 overflow-hidden relative"
-                    >
-                        <div className="relative z-10">
-                            <div className="flex items-center justify-between mb-6">
-                                <div className={`w-14 h-14 rounded-2xl ${kpi.bg} ${kpi.color} flex items-center justify-center shadow-inner group-hover:rotate-12 transition-transform duration-500`}>
-                                    <kpi.icon size={24} />
-                                </div>
-                                <div className={`flex flex-col items-end gap-1`}>
-                                    <div className={`flex items-center gap-1 font-black text-[10px] tracking-widest ${kpi.trendingUp ? 'text-green-500' : 'text-red-500'}`}>
-                                        {kpi.trendingUp ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                                        {kpi.change}
-                                    </div>
-                                    <span className="text-[8px] font-bold text-neutral-400 uppercase">vs prev</span>
-                                </div>
-                            </div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-1">{kpi.label}</p>
-                            <h3 className="text-3xl font-black dark:text-white uppercase tracking-tighter">{kpi.value}</h3>
-                            <div className="mt-4 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                <span className="text-[8px] font-bold text-neutral-400 uppercase tracking-[0.2em]">Previous: {kpi.prevValue}</span>
-                            </div>
-                        </div>
-                        {/* Background Decoration */}
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-primary-600/5 dark:bg-primary-600/10 blur-[60px] rounded-full translate-x-1/2 -translate-y-1/2"></div>
-                        <div className="absolute -right-4 -bottom-4 opacity-[0.03] dark:opacity-[0.05] group-hover:rotate-45 transition-transform duration-700">
-                            <kpi.icon size={120} />
-                        </div>
-                    </motion.div>
-                ))}
-            </motion.div>
-
-            {/* Main Analytical Section */}
-            <motion.div variants={itemVariants} className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                {/* Revenue & Volume Chart */}
-                <div className="xl:col-span-2 bg-white dark:bg-neutral-900 rounded-3xl md:rounded-[48px] p-6 md:p-10 border border-neutral-100 dark:border-neutral-800 shadow-sm relative overflow-hidden group">
-                    <div className="flex items-center justify-between mb-10 relative z-10">
-                        <div>
-                            <h3 className="text-xl font-black dark:text-white uppercase tracking-tighter">Performance Flow</h3>
-                            <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1">Revenue vs. Deployment Volume</p>
-                        </div>
-                        <div className="flex items-center gap-6">
-                            <div className="flex items-center gap-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-primary-600"></div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500">Revenue</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-blue-400"></div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500">Volume</span>
-                                </div>
-                            </div>
-                            <button className="w-10 h-10 rounded-xl bg-neutral-50 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 hover:text-primary-600 hover:rotate-45 transition-all">
-                                <Plus size={16} />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="h-[400px] w-full relative z-10">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={revenueData}>
-                                <defs>
-                                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#16a34a" stopOpacity={0.15} />
-                                        <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
-                                    </linearGradient>
-                                    <linearGradient id="colorShipments" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#60a5fa" stopOpacity={0.15} />
-                                        <stop offset="95%" stopColor="#60a5fa" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" className="dark:stroke-neutral-800" />
-                                <XAxis
-                                    dataKey="name"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fontSize: 10, fontWeight: 900, fill: '#9ca3af' }}
-                                    dy={10}
-                                />
-                                <YAxis
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fontSize: 10, fontWeight: 900, fill: '#9ca3af' }}
-                                />
-                                <Tooltip
-                                    cursor={{ stroke: '#16a34a', strokeWidth: 2, strokeDasharray: '4 4' }}
-                                    contentStyle={{
-                                        backgroundColor: 'rgba(17, 17, 17, 0.9)',
-                                        backdropFilter: 'blur(10px)',
-                                        border: '1px solid rgba(255,255,255,0.1)',
-                                        borderRadius: '24px',
-                                        padding: '16px',
-                                        color: '#fff',
-                                        fontSize: '10px',
-                                        fontWeight: '900',
-                                        textTransform: 'uppercase',
-                                        boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)'
-                                    }}
-                                />
-                                <Area
-                                    type="monotone"
-                                    dataKey="revenue"
-                                    stroke="#16a34a"
-                                    strokeWidth={4}
-                                    fillOpacity={1}
-                                    fill="url(#colorRevenue)"
-                                    animationDuration={2000}
-                                />
-                                <Area
-                                    type="monotone"
-                                    dataKey="shipments"
-                                    stroke="#60a5fa"
-                                    strokeWidth={4}
-                                    fillOpacity={1}
-                                    fill="url(#colorShipments)"
-                                    animationDuration={2500}
-                                />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-
-                    {/* Gradient Fuzz */}
-                    <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary-600/5 blur-[120px] rounded-full pointer-events-none -translate-y-1/2 translate-x-1/2 group-hover:bg-primary-600/10 transition-colors duration-1000"></div>
-                </div>
-
-                {/* Vehicle Distribution */}
-                <div className="bg-white dark:bg-neutral-900 rounded-3xl md:rounded-[48px] p-6 md:p-10 border border-neutral-100 dark:border-neutral-800 shadow-sm relative group overflow-hidden">
-                    <h3 className="text-xl font-black dark:text-white uppercase tracking-tighter mb-2 relative z-10">Fleet Composition</h3>
-                    <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-10 relative z-10">Load distribution by vehicle type</p>
-
-                    <div className="h-[300px] w-full relative z-10">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={vehicleData}
-                                    innerRadius={80}
-                                    outerRadius={110}
-                                    paddingAngle={8}
-                                    dataKey="value"
-                                    animationDuration={1500}
-                                >
-                                    {vehicleData.map((entry, index) => (
-                                        <Cell
-                                            key={`cell-${index}`}
-                                            fill={entry.color}
-                                            stroke="none"
-                                            className="hover:opacity-80 transition-opacity"
-                                        />
-                                    ))}
-                                </Pie>
-                                <Tooltip
-                                    contentStyle={{
-                                        backgroundColor: '#111',
-                                        border: 'none',
-                                        borderRadius: '16px',
-                                        color: '#fff',
-                                        fontSize: '10px',
-                                        fontWeight: '900',
-                                        textTransform: 'uppercase'
-                                    }}
-                                />
-                            </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-                            <Truck className="mx-auto text-neutral-200 dark:text-neutral-800 mb-1" size={32} />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Total Fleet</span>
-                            <div className="text-2xl font-black dark:text-white uppercase leading-none mt-1">100%</div>
-                        </div>
-                    </div>
-
-                    <div className="space-y-4 mt-8 relative z-10">
-                        {vehicleData.map((v) => (
-                            <motion.div
-                                key={v.name}
-                                whileHover={{ x: 5 }}
-                                className="flex items-center justify-between p-2 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors cursor-default"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: v.color }}></div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500">{v.name}</span>
-                                </div>
-                                <span className="text-[10px] font-black dark:text-white">{v.value}%</span>
-                            </motion.div>
-                        ))}
-                    </div>
-
-                    <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-primary-600/5 blur-3xl rounded-full"></div>
-                </div>
-            </motion.div>
-
-            {/* Region & Insights */}
-            <motion.div variants={itemVariants} className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-                <div className="bg-white dark:bg-neutral-900 rounded-3xl md:rounded-[48px] p-6 md:p-10 border border-neutral-100 dark:border-neutral-800 shadow-sm relative overflow-hidden group">
-                    <div className="flex items-center justify-between mb-10 relative z-10">
-                        <div>
-                            <h3 className="text-xl font-black dark:text-white uppercase tracking-tighter">Regional Velocity</h3>
-                            <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1">Growth rate per geographical hub</p>
-                        </div>
-                        <div className="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-2xl text-primary-600 group-hover:rotate-12 transition-transform duration-500">
-                            <Map size={24} />
-                        </div>
-                    </div>
-
-                    <div className="h-[300px] w-full relative z-10">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={regionalPerformance}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" className="dark:stroke-neutral-800" />
-                                <XAxis
-                                    dataKey="name"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fontSize: 10, fontWeight: 900, fill: '#9ca3af' }}
-                                />
-                                <YAxis hide />
-                                <Tooltip
-                                    cursor={{ fill: 'rgba(0,0,0,0.02)' }}
-                                    contentStyle={{
-                                        backgroundColor: '#111',
-                                        border: 'none',
-                                        borderRadius: '16px',
-                                        color: '#fff',
-                                        padding: '12px'
-                                    }}
-                                />
-                                <Bar dataKey="growth" radius={[10, 10, 10, 10]} barSize={32}>
-                                    {regionalPerformance.map((entry, index) => (
-                                        <Cell
-                                            key={`cell-${index}`}
-                                            fill={index === 0 ? '#16a34a' : 'rgba(22, 163, 74, 0.1)'}
-                                            className="hover:fill-primary-600 transition-all duration-300"
-                                        />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-
-                    <div className="mt-8 grid grid-cols-2 gap-4 relative z-10">
-                        {regionalPerformance.slice(0, 4).map((hub, i) => (
-                            <motion.div
-                                key={hub.name}
-                                initial={{ opacity: 0, x: -10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: 0.8 + (i * 0.1) }}
-                                className="p-4 md:p-5 bg-neutral-50 dark:bg-neutral-800/30 rounded-3xl border border-neutral-100 dark:border-neutral-800 group/hub hover:border-primary-500/20 transition-all"
-                            >
-                                <div className="flex items-center justify-between mb-2">
-                                    <p className="text-[8px] font-black uppercase tracking-[0.2em] text-neutral-400">{hub.name}</p>
-                                    <div className="w-1.5 h-1.5 rounded-full bg-primary-600 animate-pulse"></div>
-                                </div>
-                                <div className="flex items-end justify-between">
-                                    <span className="text-2xl font-black dark:text-white tracking-tighter group-hover/hub:text-primary-600 transition-colors">{hub.growth}%</span>
-                                    <div className="flex flex-col items-end">
-                                        <ArrowUpRight size={14} className="text-green-500" />
-                                        <span className="text-[8px] font-bold text-neutral-400 mt-1 uppercase">Growth</span>
-                                    </div>
-                                </div>
-                            </motion.div>
-                        ))}
-                    </div>
-
-                    {/* Gradient fuzz */}
-                    <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-primary-600/10 blur-[80px] rounded-full pointer-events-none"></div>
-                </div>
-
-                <div className="bg-white dark:bg-neutral-900 rounded-3xl md:rounded-[48px] p-6 md:p-10 border border-neutral-100 dark:border-neutral-800 shadow-sm flex flex-col justify-between relative overflow-hidden group">
-                    <div>
-                        <div className="flex items-center justify-between mb-10 relative z-10">
-                            <div>
-                                <h3 className="text-xl font-black dark:text-white uppercase tracking-tighter">Live Insight Console</h3>
-                                <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1">Autonomous network observations</p>
-                            </div>
-                            <div className="w-10 h-10 rounded-xl bg-primary-600/10 text-primary-600 flex items-center justify-center animate-bounce">
-                                <Layers size={20} />
-                            </div>
-                        </div>
-
-                        <div className="space-y-4 relative z-10">
-                            {[
-                                { title: "Spike Detected", desc: "Lagos Hub seeing 42% volume increase in last 2h.", type: "warning", icon: Zap, time: "2m ago" },
-                                { title: "Efficiency Peak", desc: "Abuja unit reached 98.2% utilization record.", type: "success", icon: Target, time: "14m ago" },
-                                { title: "Maintenance Alert", desc: "Central Relay offline for scheduled inspection.", type: "info", icon: RefreshCcw, time: "1h ago" }
-                            ].map((alert, i) => (
-                                <motion.div
-                                    key={i}
-                                    whileHover={{ x: 5 }}
-                                    className="flex items-start gap-4 p-4 rounded-[24px] hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-all border border-transparent hover:border-neutral-100 dark:hover:border-neutral-800 cursor-pointer group/alert"
-                                >
-                                    <div className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl flex-shrink-0 flex items-center justify-center transition-all ${alert.type === 'warning' ? 'bg-orange-100 text-orange-600' : alert.type === 'success' ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-blue-600'}`}>
-                                        <alert.icon size={18} className="group-hover/alert:scale-110 transition-transform md:w-5 md:h-5" />
-                                    </div>
-                                    <div className="flex-1 pt-1 min-w-0">
-                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1 gap-1 sm:gap-0">
-                                            <h4 className="text-[10px] font-black uppercase tracking-widest dark:text-white truncate">{alert.title}</h4>
-                                            <span className="text-[8px] font-bold text-neutral-400 uppercase whitespace-nowrap">{alert.time}</span>
-                                        </div>
-                                        <p className="text-[10px] md:text-[11px] font-bold text-neutral-400 uppercase tracking-tight leading-relaxed line-clamp-2 md:line-clamp-none">{alert.desc}</p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="relative z-10 mt-10">
-                        <button className="w-full py-5 rounded-[24px] bg-neutral-900 dark:bg-white text-white dark:text-black text-[10px] font-black uppercase tracking-[0.3em] hover:bg-primary-600 hover:text-white transition-all shadow-2xl shadow-neutral-900/10 overflow-hidden relative group/btn">
-                            <span className="relative z-10">Analyze Detailed Logs</span>
-                            <div className="absolute inset-0 bg-primary-500 translate-y-full group-hover/btn:translate-y-0 transition-transform duration-500"></div>
+                            {item}
                         </button>
-                        <p className="text-center mt-6 text-[8px] font-bold text-neutral-400 uppercase tracking-[0.4em] animate-pulse">Scanning Live Feeds...</p>
-                    </div>
-
-                    {/* Gradient background decoration */}
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-primary-600/5 blur-[100px] rounded-full pointer-events-none"></div>
+                    ))}
                 </div>
-            </motion.div>
-        </motion.div>
+            </section>
+
+            <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {kpis.map((item) => (
+                    <article
+                        key={item.title}
+                        className="group flex h-40 flex-col justify-between rounded-[2rem] border border-neutral-200 bg-white p-6 transition-colors hover:bg-primary-700 hover:text-white dark:border-neutral-800 dark:bg-neutral-900"
+                    >
+                        <div className="flex items-start justify-between">
+                            <span className="text-xs font-bold uppercase tracking-[0.12em] text-neutral-500 group-hover:text-primary-100">{item.title}</span>
+                            <span className={`rounded-full px-2 py-1 text-xs font-bold ${item.chipTone} group-hover:bg-white/20 group-hover:text-white`}>{item.chip}</span>
+                        </div>
+                        <div className="flex items-end justify-between">
+                            <span className="text-3xl font-black tracking-tight">{item.value}</span>
+                            <div className="flex items-end gap-1 pb-1">
+                                {item.spark.map((value, index) => (
+                                    <span
+                                        key={index}
+                                        className="w-1.5 rounded-full bg-primary-300 group-hover:bg-primary-100"
+                                        style={{ height: `${Math.max(12, Math.min(40, value / 3))}px` }}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    </article>
+                ))}
+            </section>
+
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <article className="flex min-h-[380px] flex-col justify-between rounded-[2rem] bg-neutral-100 p-8 lg:col-span-8 dark:bg-neutral-800/60">
+                    <div>
+                        <h3 className="text-2xl font-black">Revenue Trend</h3>
+                        <p className="text-sm text-neutral-500">Proxy from active drivers + deployed units ({range})</p>
+                    </div>
+                    <div className="mt-6 h-44 w-full">
+                        <svg viewBox="0 0 800 200" className="h-full w-full">
+                            <path
+                                d="M0,178 Q120,170 240,150 T480,112 T800,40"
+                                fill="none"
+                                stroke="url(#lineGradient)"
+                                strokeWidth="6"
+                                strokeLinecap="round"
+                            />
+                            <path
+                                d="M0,178 Q120,170 240,150 T480,112 T800,40 V200 H0 Z"
+                                fill="url(#areaGradient)"
+                                opacity="0.12"
+                            />
+                            <defs>
+                                <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stopColor="#006e2f" />
+                                    <stop offset="100%" stopColor="#22c55e" />
+                                </linearGradient>
+                                <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stopColor="#22c55e" />
+                                    <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <div className="mt-4 flex justify-between border-t border-neutral-200 pt-4 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:border-neutral-700">
+                        <span>Week 1</span>
+                        <span>Week 2</span>
+                        <span>Week 3</span>
+                        <span>Week 4</span>
+                        <span>Week 5</span>
+                    </div>
+                </article>
+
+                <article className="flex min-h-[380px] flex-col items-center justify-center rounded-[2rem] bg-primary-700 p-8 text-white lg:col-span-4">
+                    <h3 className="text-xl font-bold opacity-90">Fleet Utilization</h3>
+                    <div className="mt-6 flex h-44 w-44 items-center justify-center rounded-full border-[16px] border-white/20">
+                        <div className="text-center">
+                            <div className="text-5xl font-black">{Math.round(analytics.avgReadiness)}%</div>
+                            <div className="text-xs font-bold uppercase tracking-[0.12em] text-white/70">Active Now</div>
+                        </div>
+                    </div>
+                    <div className="mt-7 grid w-full grid-cols-2 gap-3">
+                        <div className="rounded-2xl bg-white/10 p-3 text-center">
+                            <div className="text-sm text-white/70">En Route</div>
+                            <div className="text-lg font-bold">{analytics.activeDrivers.length}</div>
+                        </div>
+                        <div className="rounded-2xl bg-white/10 p-3 text-center">
+                            <div className="text-sm text-white/70">Staging</div>
+                            <div className="text-lg font-bold">{analytics.stalledDrivers.length}</div>
+                        </div>
+                    </div>
+                </article>
+
+                <article className="rounded-[2rem] border border-neutral-200 bg-white p-8 lg:col-span-6 dark:border-neutral-800 dark:bg-neutral-900">
+                    <div className="mb-8 flex items-center justify-between">
+                        <h3 className="text-2xl font-black">Regional Volume</h3>
+                        <Package size={20} className="text-primary-600" />
+                    </div>
+                    <div className="space-y-5">
+                        {analytics.normalizedRegional.map((item, index) => (
+                            <div key={item.label} className="space-y-2">
+                                <div className="flex justify-between text-sm font-bold">
+                                    <span>{item.label}</span>
+                                    <span>{item.value}%</span>
+                                </div>
+                                <div className="h-3 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
+                                    <div
+                                        className={`h-full rounded-full ${
+                                            index === 0
+                                                ? "bg-primary-600"
+                                                : index === 1
+                                                  ? "bg-primary-400"
+                                                  : index === 2
+                                                    ? "bg-neutral-500"
+                                                    : "bg-neutral-300"
+                                        }`}
+                                        style={{ width: `${item.value}%` }}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </article>
+
+                <article className="rounded-[2rem] bg-neutral-100 p-8 lg:col-span-6 dark:bg-neutral-800/60">
+                    <h3 className="mb-8 text-2xl font-black">Top Drivers</h3>
+                    <div className="space-y-4">
+                        {analytics.topDrivers.map((driver) => (
+                            <div key={driver.id} className="flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+                                <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-primary-100 text-primary-700">
+                                    <Users size={18} />
+                                </div>
+                                <div className="flex-1">
+                                    <div className="font-bold">{driver.name}</div>
+                                    <div className="text-xs text-neutral-500">{driver.onTimeRate} On-Time (proxy)</div>
+                                </div>
+                                <div className="text-right">
+                                    <div className="flex items-center font-black text-primary-700">
+                                        <Star size={14} className="mr-1" />
+                                        {driver.rating.toFixed(2)}
+                                    </div>
+                                    <div className="text-[10px] uppercase tracking-[0.1em] text-neutral-500">Rating</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </article>
+            </section>
+
+            <nav className="fixed bottom-0 left-0 z-50 flex w-full items-center justify-around border-t border-neutral-200 bg-white/90 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden dark:border-neutral-800 dark:bg-neutral-900/90">
+                    {[
+                        { label: "Dashboard", href: "/super-admin", icon: LayoutDashboard },
+                        { label: "Fleet", href: "/super-admin/units", icon: Truck },
+                        { label: "Orders", href: "/super-admin/drivers", icon: Package },
+                        { label: "Analytics", href: "/super-admin/analytics", icon: BarChart3, active: true },
+                        { label: "Settings", href: "/super-admin/settings", icon: Settings },
+                    ].map((item) => (
+                    <Link
+                        key={item.label}
+                        href={item.href}
+                        className={`flex flex-col items-center rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.05em] ${
+                            item.active ? "bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300" : "text-neutral-500"
+                        }`}
+                    >
+                        <item.icon size={16} />
+                        <span className="mt-1">{item.label}</span>
+                    </Link>
+                ))}
+            </nav>
+        </div>
     );
 }

@@ -1,107 +1,203 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { CheckCircle2, XCircle, Loader2, ArrowRight } from "lucide-react";
-import { api } from "@/lib/api";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { logisticsApi } from "@/lib/logisticsApi";
+import { toast } from "react-hot-toast";
+
+const OTP_LENGTH = 6;
 
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
-    const [status, setStatus] = useState("loading"); // loading, success, error
-    const [message, setMessage] = useState("");
-
     const userId = searchParams.get("userId");
-    const token = searchParams.get("token");
+    const tokenFromQuery = searchParams.get("token") || "";
+    const email = searchParams.get("email");
 
-    useEffect(() => {
-        if (!userId || !token) {
-            setStatus("error");
-            setMessage("Invalid verification link.");
+    const initialOtp = useMemo(() => {
+        const digits = tokenFromQuery.replace(/\D/g, "").slice(0, OTP_LENGTH);
+        return digits.padEnd(OTP_LENGTH, " ").split("").map((char) => (char === " " ? "" : char));
+    }, [tokenFromQuery]);
+
+    const [otp, setOtp] = useState(initialOtp);
+    const [loading, setLoading] = useState(false);
+    const [verified, setVerified] = useState(false);
+
+    const token = otp.join("").trim();
+
+    const handleDigitChange = (index, value) => {
+        const digit = value.replace(/\D/g, "").slice(-1);
+        setOtp((prev) => {
+            const next = [...prev];
+            next[index] = digit;
+            return next;
+        });
+
+        if (digit && index < OTP_LENGTH - 1) {
+            const nextInput = document.getElementById(`otp-${index + 1}`);
+            nextInput?.focus();
+        }
+    };
+
+    const handleKeyDown = (index, event) => {
+        if (event.key === "Backspace" && !otp[index] && index > 0) {
+            const prevInput = document.getElementById(`otp-${index - 1}`);
+            prevInput?.focus();
+        }
+    };
+
+    const handleVerify = async (event) => {
+        event.preventDefault();
+        if (!userId) {
+            toast.error("Missing userId. Open verification from your signup flow.");
+            return;
+        }
+        if (token.length !== OTP_LENGTH) {
+            toast.error("Enter the 6-digit verification code.");
             return;
         }
 
-        const verify = async () => {
-            try {
-                await api.post("/Account/verify-email", { userId, token });
-                setStatus("success");
-            } catch (error) {
-                setStatus("error");
-                setMessage(error.message || "Failed to verify email.");
-            }
-        };
+        setLoading(true);
+        try {
+            await logisticsApi.verifyEmail({ userId, token });
+            setVerified(true);
+            toast.success("Account verified successfully");
+        } catch (error) {
+            toast.error(error.message || "Verification failed");
+        } finally {
+            setLoading(false);
+        }
+    };
 
-        verify();
-    }, [userId, token]);
+    const maskedContact = email || "your registered email";
 
     return (
-        <main className="min-h-screen bg-neutral-50 dark:bg-black font-sans flex items-center justify-center p-5">
-            <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-[56px] p-10 border border-neutral-100 dark:border-neutral-800 shadow-2xl text-center space-y-8">
-                {status === "loading" && (
-                    <>
-                        <div className="w-24 h-24 rounded-[40px] bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 mx-auto animate-pulse">
-                            <Loader2 className="animate-spin" size={48} />
+        <div className="min-h-screen bg-[linear-gradient(180deg,#f8fbe9_0%,#f8fafc_35%,#f5f7fb_100%)] px-6 pb-10 pt-5 dark:bg-[linear-gradient(180deg,#050505_0%,#0a0e05_45%,#0b0b0b_100%)]">
+            <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <Link
+                        href="/signup"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-primary-700 shadow-sm dark:bg-neutral-900 dark:text-primary-300"
+                    >
+                        <ArrowLeft size={18} />
+                    </Link>
+                    <h1 className="text-lg font-semibold tracking-tight dark:text-white">Verification</h1>
+                </div>
+                <span className="text-xl font-black tracking-tight text-primary-700 dark:text-primary-300">Fleetra</span>
+            </header>
+
+            <main className="mx-auto mt-10 w-full max-w-md">
+                <div className="mb-10">
+                    <h2 className="text-5xl font-extrabold tracking-tighter text-neutral-900 dark:text-white">Verify Your Account</h2>
+                    <p className="mt-4 text-base font-medium leading-relaxed text-neutral-500">
+                        Enter the 6-digit verification code sent to <span className="font-bold text-primary-700 dark:text-primary-300">{maskedContact}</span>.
+                    </p>
+                </div>
+
+                {!verified ? (
+                    <form onSubmit={handleVerify} className="space-y-8">
+                        <div className="grid grid-cols-6 gap-3">
+                            {Array.from({ length: OTP_LENGTH }).map((_, index) => (
+                                <input
+                                    key={index}
+                                    id={`otp-${index}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={1}
+                                    value={otp[index]}
+                                    onChange={(event) => handleDigitChange(index, event.target.value)}
+                                    onKeyDown={(event) => handleKeyDown(index, event)}
+                                    className="aspect-square w-full rounded-xl border-0 bg-white text-center text-2xl font-black text-primary-700 shadow-sm outline-none ring-0 focus:ring-2 focus:ring-primary-500/40 dark:bg-neutral-900 dark:text-primary-300"
+                                    placeholder="."
+                                />
+                            ))}
                         </div>
-                        <h1 className="text-3xl font-black tracking-tight">Verifying Email</h1>
-                        <p className="text-neutral-500 font-bold uppercase tracking-widest text-[11px]">Please wait while we confirm your identity</p>
-                    </>
-                )}
 
-                {status === "success" && (
-                    <>
-                        <motion.div
-                            initial={{ scale: 0.8, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            className="w-24 h-24 rounded-[40px] bg-green-500 flex items-center justify-center text-white mx-auto shadow-2xl shadow-green-500/30"
-                        >
-                            <CheckCircle2 size={48} />
-                        </motion.div>
-                        <h1 className="text-3xl font-black tracking-tight">Email Verified!</h1>
-                        <p className="text-neutral-500 font-bold uppercase tracking-widest text-[11px]">Your account is now ready to use</p>
-                        <Link href="/login" className="block">
-                            <motion.button
-                                whileTap={{ scale: 0.98 }}
-                                className="w-full h-16 bg-primary-600 text-white rounded-[24px] font-black uppercase tracking-[0.2em] text-xs shadow-xl shadow-primary-600/30 flex items-center justify-center gap-3 mt-4"
+                        <div className="space-y-5">
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full rounded-full bg-gradient-to-r from-primary-700 to-primary-500 py-5 text-sm font-black uppercase tracking-[0.14em] text-white shadow-lg shadow-primary-500/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                                Continue to Login
-                                <ArrowRight size={18} strokeWidth={3} />
-                            </motion.button>
-                        </Link>
-                    </>
+                                {loading ? (
+                                    <span className="inline-flex items-center gap-2">
+                                        <Loader2 className="animate-spin" size={18} />
+                                        Verifying...
+                                    </span>
+                                ) : (
+                                    "Verify and Proceed"
+                                )}
+                            </button>
+
+                            <div className="flex flex-col items-center gap-2 text-sm text-neutral-500">
+                                <div className="flex items-center gap-2">
+                                    <span>Did not receive the code?</span>
+                                    <span className="font-bold text-primary-700 dark:text-primary-300">00:45</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => toast("Resend endpoint is not currently exposed by backend.", { icon: "i" })}
+                                    className="font-bold text-neutral-700 transition hover:text-primary-700 dark:text-neutral-200 dark:hover:text-primary-300"
+                                >
+                                    Resend Code
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                ) : (
+                    <div className="space-y-5 rounded-3xl border border-green-100 bg-white p-8 text-center shadow-sm dark:border-green-900/40 dark:bg-neutral-900">
+                        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                            <CheckCircle2 size={32} />
+                        </div>
+                        <h3 className="text-2xl font-black dark:text-white">Verified</h3>
+                        <p className="text-sm text-neutral-500">Your Fleetra account is now verified and ready for secure access.</p>
+                        <button
+                            onClick={() => router.push("/login")}
+                            className="h-12 w-full rounded-xl bg-primary-600 text-sm font-black uppercase tracking-[0.12em] text-white"
+                        >
+                            Continue to Login
+                        </button>
+                    </div>
                 )}
 
-                {status === "error" && (
-                    <>
-                        <motion.div
-                            initial={{ scale: 0.8, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            className="w-24 h-24 rounded-[40px] bg-red-500 flex items-center justify-center text-white mx-auto shadow-2xl shadow-red-500/30"
-                        >
-                            <XCircle size={48} />
-                        </motion.div>
-                        <h1 className="text-3xl font-black tracking-tight">Verification Failed</h1>
-                        <p className="text-red-500 font-black uppercase tracking-widest text-[11px] px-4 leading-relaxed">
-                            {message}
-                        </p>
-                        <Link href="/signup" className="block text-primary-600 font-black uppercase tracking-widest text-[10px] hover:underline pt-4">
-                            Try Registering Again
-                        </Link>
-                    </>
-                )}
-            </div>
-        </main>
+                <section className="mt-12 hidden md:block">
+                    <div className="grid grid-cols-12 gap-4">
+                        <div className="col-span-8 rounded-2xl bg-white p-6 shadow-sm dark:bg-neutral-900">
+                            <h4 className="text-lg font-bold dark:text-white">Secure Verification</h4>
+                            <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                                Fleetra Nigeria uses encrypted verification signals to protect your account and dispatch access.
+                            </p>
+                        </div>
+                        <div className="col-span-4 rounded-2xl bg-primary-700 p-6 text-white">
+                            <p className="text-[10px] font-black uppercase tracking-[0.14em] opacity-80">Current Status</p>
+                            <p className="mt-2 text-2xl font-black">{verified ? "Verified" : "Awaiting"}</p>
+                            <div className="mt-3 flex items-center gap-2 text-sm opacity-90">
+                                {verified ? <ShieldCheck size={14} /> : <Lock size={14} />}
+                                <span>{verified ? "Security linked" : "Hardware link pending"}</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <footer className="mt-10 border-t border-neutral-200 pt-6 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-400 dark:border-neutral-800">
+                    Enterprise grade security protocol
+                </footer>
+            </main>
+        </div>
     );
 }
 
 export default function VerifyEmailPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen bg-neutral-50 dark:bg-black flex items-center justify-center">
-                <Loader2 className="animate-spin text-primary-600" size={48} />
-            </div>
-        }>
+        <Suspense
+            fallback={
+                <div className="flex min-h-screen items-center justify-center bg-[linear-gradient(180deg,#f8fbe9_0%,#f8fafc_35%,#f5f7fb_100%)] dark:bg-black">
+                    <Loader2 className="animate-spin text-primary-600" size={40} />
+                </div>
+            }
+        >
             <VerifyEmailContent />
         </Suspense>
     );
