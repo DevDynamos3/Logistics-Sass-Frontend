@@ -16,7 +16,10 @@ import {
     Menu,
     X,
     ChevronLeft,
-    Truck
+    Truck,
+    CreditCard,
+    Route,
+    RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -51,6 +54,9 @@ export default function AdminLayout({ children }) {
         { icon: Building2, label: "Organizations", href: "/super-admin/organizations" },
         { icon: Building2, label: "Units", href: "/super-admin/units" },
         { icon: Truck, label: "Drivers", href: "/super-admin/drivers" },
+        { icon: Route, label: "Rides", href: "/super-admin/rides" },
+        { icon: CreditCard, label: "Payments", href: "/super-admin/payments" },
+        { icon: RotateCcw, label: "Outbox", href: "/super-admin/outbox" },
         { icon: BarChart3, label: "Analytics", href: "/super-admin/analytics" },
         { icon: Settings, label: "Settings", href: "/super-admin/settings" },
     ];

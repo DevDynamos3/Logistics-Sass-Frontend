@@ -11,7 +11,8 @@ import {
     LogOut,
     Moon,
     Sun,
-    ChevronLeft
+    ChevronLeft,
+    Route,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTheme } from "next-themes";
@@ -26,8 +27,9 @@ export default function DriverLayout({ children }) {
 
     const routes = [
         { label: "Operations", href: "/driver", icon: LayoutDashboard },
-        { label: "Requests", href: "/driver/alerts", icon: Bell },
-        { label: "Wallet", href: "/driver/earnings", icon: Wallet },
+        { label: "Requests", href: "/driver/nearby-requests", icon: Bell },
+        { label: "Active Ride", href: "/driver/rides/active", icon: Route },
+        { label: "Wallet", href: "/driver/wallet", icon: Wallet },
         { label: "Profile", href: "/driver/profile", icon: User },
     ];
 

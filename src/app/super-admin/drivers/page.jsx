@@ -17,14 +17,17 @@ import { logisticsApi } from "@/lib/logisticsApi";
 import { toast } from "react-hot-toast";
 
 const toneByStatus = (status) => {
-    if (status === "Active" || status === "On Trip") {
+    const normalized = `${status || ""}`.toLowerCase();
+    if (["active", "available", "busy", "on trip"].includes(normalized)) {
         return "IN TRANSIT";
     }
-    if (status === "Pending") {
+    if (["pending", "pendingapproval", "suspended"].includes(normalized)) {
         return "WARNING";
     }
     return "IDLE";
 };
+
+const driverName = (driver) => driver.fullName || driver.name || "Unnamed driver";
 
 export default function DriversManagementPage() {
     const [drivers, setDrivers] = useState([]);
@@ -55,7 +58,7 @@ export default function DriversManagementPage() {
                 const q = searchQuery.trim().toLowerCase();
                 const matchesSearch =
                     !q ||
-                    driver.name.toLowerCase().includes(q) ||
+                    driverName(driver).toLowerCase().includes(q) ||
                     (driver.organizationName || "").toLowerCase().includes(q) ||
                     (driver.unitName || "").toLowerCase().includes(q);
                 return matchesStatus && matchesSearch;
@@ -64,9 +67,9 @@ export default function DriversManagementPage() {
     );
 
     const readinessFor = (driver) => {
-        const base = driver.status === "Active" || driver.status === "On Trip" ? 68 : 34;
-        const orgBonus = driver.organizationName !== "Unassigned" ? 12 : 0;
-        const phoneBonus = driver.hasSmartphone ? 20 : -8;
+        const base = driver.isOnline || toneByStatus(driver.status) === "IN TRANSIT" ? 68 : 34;
+        const orgBonus = driver.organizationName ? 12 : 0;
+        const phoneBonus = driver.phoneNumber || driver.phoneNo ? 20 : -8;
         return Math.max(10, Math.min(100, base + orgBonus + phoneBonus));
     };
 
@@ -146,7 +149,7 @@ export default function DriversManagementPage() {
                         const readiness = readinessFor(driver);
                         return (
                             <article
-                                key={driver.id}
+                                key={driver.driverId || driver.userId || driver.id}
                                 className={`rounded-xl border p-6 shadow-[0_-4px_24px_rgba(0,0,0,0.02)] ${
                                     tone === "WARNING"
                                         ? "border-red-200 bg-white dark:border-red-900/30 dark:bg-neutral-900"
@@ -162,7 +165,7 @@ export default function DriversManagementPage() {
                                             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-neutral-500">
                                                 {(driver.unitName || "NO-UNIT").slice(0, 12).toUpperCase()}
                                             </p>
-                                            <h3 className="text-lg font-bold">{driver.name}</h3>
+                                            <h3 className="text-lg font-bold">{driverName(driver)}</h3>
                                         </div>
                                     </div>
                                     <span
@@ -185,7 +188,7 @@ export default function DriversManagementPage() {
                                     <div>
                                         <p className="text-sm font-semibold">{driver.organizationName}</p>
                                         <p className="text-xs text-neutral-500">
-                                            {driver.status} | {driver.hasSmartphone ? "Smartphone ready" : "No smartphone"}
+                                            {driver.status} | {driver.isOnline ? "Online" : "Offline"}
                                         </p>
                                     </div>
                                 </div>
@@ -204,7 +207,7 @@ export default function DriversManagementPage() {
                                 </div>
 
                                 <div className="mt-4 border-t border-neutral-100 pt-4 text-xs text-neutral-500 dark:border-neutral-800">
-                                    Unit: {driver.unitName || "Unassigned"} | {driver.address || "No address"}
+                                    Unit: {driver.unitName || "Unassigned"} | Last seen: {driver.locationLastUpdated || "No location yet"}
                                 </div>
                             </article>
                         );

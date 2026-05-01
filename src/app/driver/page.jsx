@@ -79,7 +79,7 @@ export default function DriverDashboard() {
                         <h1 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">Go online, scan requests, earn into wallet.</h1>
                         <p className="mt-3 text-sm text-white/70">Last location update: {lastUpdated || "not published this session"}</p>
                     </div>
-                    <Link href="/driver/alerts" className="inline-flex h-12 items-center justify-center rounded-2xl bg-[#b7ff64] px-6 text-xs font-black uppercase tracking-[0.16em] text-[#111]">
+                    <Link href="/driver/nearby-requests" className="inline-flex h-12 items-center justify-center rounded-2xl bg-[#b7ff64] px-6 text-xs font-black uppercase tracking-[0.16em] text-[#111]">
                         Open nearby requests
                     </Link>
                 </div>
@@ -123,7 +123,7 @@ export default function DriverDashboard() {
                             <Wallet className="text-primary-600" />
                             <p className="mt-4 text-[11px] font-black uppercase tracking-[0.14em] text-neutral-400">Wallet balance</p>
                             <p className="mt-1 text-4xl font-black dark:text-white">{money(wallet?.balance, wallet?.currency || "NGN")}</p>
-                            <Link href="/driver/earnings" className="mt-4 inline-flex text-sm font-black text-primary-700 dark:text-primary-300">Open wallet</Link>
+                            <Link href="/driver/wallet" className="mt-4 inline-flex text-sm font-black text-primary-700 dark:text-primary-300">Open wallet</Link>
                         </section>
                         <section className="rounded-[28px] border border-neutral-100 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
                             <div className="flex items-center justify-between">

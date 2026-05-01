@@ -86,7 +86,7 @@ const request = async (endpoint, options = {}) => {
     const { token, headers, retry = true, signal, ...rest } = options;
     const accessToken = token || Cookies.get(ACCESS_TOKEN_COOKIE) || getStoredSession()?.accessToken;
     const url = endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint}`;
-    const response = await fetch(url, {
+    const fetchOnce = () => fetch(url, {
         ...rest,
         signal,
         headers: {
@@ -95,6 +95,17 @@ const request = async (endpoint, options = {}) => {
             ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
     });
+
+    let response;
+    try {
+        response = await fetchOnce();
+    } catch (error) {
+        if (rest.method === "GET" && retry && !signal?.aborted) {
+            response = await fetchOnce();
+        } else {
+            throw error;
+        }
+    }
 
     const body = await parseBody(response);
 
