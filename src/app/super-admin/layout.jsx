@@ -1,41 +1,42 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import {
     LayoutDashboard,
     Building2,
-    Users,
+    BarChart3,
     Settings,
     LogOut,
     ChevronRight,
     Search,
-    Bell,
     Plus,
-    BarChart3,
     Sun,
     Moon,
     Menu,
     X,
     ChevronLeft,
-    Truck
+    Truck,
+    CreditCard,
+    Route,
+    RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "next-themes";
+import RouteGuard from "@/components/RouteGuard";
+import { ORG_ADMIN_ROLES } from "@/lib/auth";
 
 export default function AdminLayout({ children }) {
     const pathname = usePathname();
     const { logout, user } = useAuth();
     const { theme, setTheme } = useTheme();
-    const [mounted, setMounted] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     useEffect(() => {
-        setMounted(true);
-        // Handle initial screen size
         const handleResize = () => {
             if (window.innerWidth < 1024) {
                 setIsSidebarOpen(false);
@@ -48,14 +49,14 @@ export default function AdminLayout({ children }) {
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    if (!mounted) return null;
-
     const menuItems = [
         { icon: LayoutDashboard, label: "Overview", href: "/super-admin" },
         { icon: Building2, label: "Organizations", href: "/super-admin/organizations" },
-        { icon: Users, label: "Users", href: "/super-admin/users" },
-        { icon: Users, label: "Units", href: "/super-admin/units" },
+        { icon: Building2, label: "Units", href: "/super-admin/units" },
         { icon: Truck, label: "Drivers", href: "/super-admin/drivers" },
+        { icon: Route, label: "Rides", href: "/super-admin/rides" },
+        { icon: CreditCard, label: "Payments", href: "/super-admin/payments" },
+        { icon: RotateCcw, label: "Outbox", href: "/super-admin/outbox" },
         { icon: BarChart3, label: "Analytics", href: "/super-admin/analytics" },
         { icon: Settings, label: "Settings", href: "/super-admin/settings" },
     ];
@@ -72,7 +73,8 @@ export default function AdminLayout({ children }) {
     };
 
     return (
-        <div className="h-screen bg-[#F8F9FC] dark:bg-[#0A0A0A] flex font-sans overflow-hidden">
+        <RouteGuard requireAuth allowedRoles={ORG_ADMIN_ROLES}>
+            <div className="h-screen bg-[linear-gradient(180deg,#f5fde9_0%,#f7f8fc_32%,#f5f6f8_100%)] dark:bg-[linear-gradient(180deg,#050505_0%,#0b1205_22%,#0a0a0a_100%)] flex font-sans overflow-hidden">
             {/* Mobile Overlay */}
             <AnimatePresence>
                 {isMobileMenuOpen && (
@@ -92,15 +94,15 @@ export default function AdminLayout({ children }) {
                 animate={isSidebarOpen || isMobileMenuOpen ? "open" : "closed"}
                 variants={sidebarVariants}
                 className={`
-                    fixed inset-y-0 left-0 z-[70] bg-white dark:bg-neutral-900 border-r border-neutral-100 dark:border-neutral-800 flex flex-col
+                    fixed inset-y-0 left-0 z-[70] bg-white/95 dark:bg-neutral-900/95 border-r border-[#dbeccf] dark:border-neutral-800 flex flex-col
                     lg:relative lg:translate-x-0
                     ${isMobileMenuOpen ? "translate-x-0 w-[280px]" : "-translate-x-full lg:translate-x-0"}
-                    transition-transform duration-300 ease-in-out
+                    transition-transform duration-300 ease-in-out backdrop-blur-xl
                 `}
             >
                 <div className="p-6 h-20 flex items-center justify-between overflow-hidden">
                     <Link href="/" className="flex items-center gap-3">
-                        <div className="w-10 h-10 min-w-[40px] rounded-2xl bg-primary-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-primary-600/20">
+                        <div className="w-10 h-10 min-w-[40px] rounded-2xl bg-[#111111] flex items-center justify-center text-[#b7ff64] font-black text-xl shadow-lg shadow-[#8dd43a]/10">
                             F
                         </div>
                         <AnimatePresence>
@@ -132,7 +134,7 @@ export default function AdminLayout({ children }) {
                                 <motion.div
                                     whileHover={{ x: showLabel ? 5 : 0 }}
                                     className={`flex items-center group relative px-3 py-4 rounded-2xl transition-all ${isActive
-                                        ? "bg-primary-600 text-white shadow-xl shadow-primary-600/20"
+                                        ? "bg-[#111111] text-[#b7ff64] shadow-xl shadow-[#8dd43a]/10"
                                         : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800"
                                         }`}
                                 >
@@ -167,12 +169,12 @@ export default function AdminLayout({ children }) {
                     {(isSidebarOpen || isMobileMenuOpen) ? (
                         <div className="space-y-6">
                             <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 min-w-[40px] rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
-                                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Admin" alt="Admin" />
+                                <div className="relative w-10 h-10 min-w-[40px] rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+                                    <Image src="https://api.dicebear.com/7.x/avataaars/svg?seed=Admin" alt="Admin" fill sizes="40px" className="object-cover" />
                                 </div>
                                 <div className="flex flex-col">
-                                    <span className="text-xs font-black dark:text-white truncate">Super Admin</span>
-                                    <span className="text-[10px] font-bold text-neutral-400 truncate">admin@fleetra.com</span>
+                                    <span className="text-xs font-black dark:text-white truncate">{user?.name || "Super Admin"}</span>
+                                    <span className="text-[10px] font-bold text-neutral-400 truncate">{user?.email || "admin@fleetra.com"}</span>
                                 </div>
                             </div>
                             <button
@@ -241,15 +243,10 @@ export default function AdminLayout({ children }) {
                             </AnimatePresence>
                         </motion.button>
 
-                        <button className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center text-neutral-500 relative transition-all">
-                            <Bell size={20} />
-                            <span className="absolute top-3 right-3 w-2 h-2 bg-red-500 rounded-full ring-4 ring-white dark:ring-black"></span>
-                        </button>
-
                         <Link href="/super-admin/organizations/new">
                             <motion.button
                                 whileTap={{ scale: 0.95 }}
-                                className="h-10 md:h-12 px-4 md:px-6 bg-primary-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] flex items-center gap-3 shadow-xl shadow-primary-600/20"
+                                className="h-10 md:h-12 px-4 md:px-6 bg-[#111111] text-[#b7ff64] rounded-2xl font-black uppercase tracking-widest text-[10px] flex items-center gap-3 shadow-xl shadow-[#8dd43a]/10"
                             >
                                 <Plus size={18} strokeWidth={3} />
                                 <span className="hidden md:inline">New Org</span>
@@ -262,6 +259,7 @@ export default function AdminLayout({ children }) {
                     {children}
                 </div>
             </main>
-        </div>
+            </div>
+        </RouteGuard>
     );
 }

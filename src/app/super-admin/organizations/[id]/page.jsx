@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
     Building2,
@@ -20,12 +20,14 @@ import {
     BarChart3
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api } from "@/lib/api";
+import { logisticsApi } from "@/lib/logisticsApi";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function OrganizationDetails() {
     const { id } = useParams();
+    const router = useRouter();
     const [org, setOrg] = useState(null);
     const [loading, setLoading] = useState(true);
     const [addingUnit, setAddingUnit] = useState(false);
@@ -38,42 +40,42 @@ export default function OrganizationDetails() {
         description: ""
     });
 
-    useEffect(() => {
-        fetchOrgDetails();
-    }, [id]);
-
-    const fetchOrgDetails = async () => {
+    const fetchOrgDetails = useCallback(async () => {
         try {
-            const data = await api.get(`/Organization/${id}`);
+            const data = await logisticsApi.getOrganizationById(id);
             setOrg(data);
         } catch (error) {
-            console.error(error);
-            // Mock data if API fails
-            setOrg({
-                id,
-                name: "Lagos Logistics Hub",
-                email: "mgmt@lagoslog.com",
-                phoneNumber: "+234 812 345 6789",
-                address: "Plot 12, Adeola Hopewell, VI, Lagos",
-                description: "Premier logistics and supply chain provider for West Africa.",
-                units: [
-                    { id: "u1", unitName: "Main Depot", phoneNumber: "+234 812 345 6780", address: "Apapa Port, Lagos" },
-                    { id: "u2", unitName: "North Distribution", phoneNumber: "+234 812 345 6781", address: "Ikeja, Lagos" }
-                ]
-            });
+            toast.error(error.message || "Failed to load organization");
+            setOrg(null);
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
+
+    useEffect(() => {
+        fetchOrgDetails();
+    }, [fetchOrgDetails]);
 
     const handleAddUnit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
-            await api.post("/Organization/add-unit", newUnit);
+            const unitId = await logisticsApi.addUnitToOrganization({
+                ...newUnit,
+                secondaryPhone: newUnit.secondaryPhone || null,
+                address: newUnit.address || null,
+            });
             toast.success("Unit added successfully!");
             setAddingUnit(false);
-            fetchOrgDetails(); // Refresh
+            setNewUnit({
+                organizationId: id,
+                unitName: "",
+                phoneNumber: "",
+                address: "",
+                secondaryPhone: "",
+                description: ""
+            });
+            router.push(`/super-admin/units/${unitId}`);
         } catch (error) {
             toast.error(error.message || "Failed to add unit");
         } finally {
@@ -85,6 +87,21 @@ export default function OrganizationDetails() {
         return (
             <div className="h-screen flex items-center justify-center">
                 <Loader2 className="animate-spin text-primary-600" size={48} />
+            </div>
+        );
+    }
+
+    if (!org) {
+        return (
+            <div className="space-y-6">
+                <Link href="/super-admin/organizations" className="flex items-center gap-2 text-neutral-400 font-black uppercase tracking-widest text-[10px] hover:text-primary-600 transition-colors">
+                    <ChevronLeft size={16} strokeWidth={3} />
+                    Back to Organizations
+                </Link>
+                <div className="rounded-[40px] border border-neutral-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-10 text-center">
+                    <h1 className="text-2xl font-black dark:text-white">Organization not available</h1>
+                    <p className="mt-3 text-sm text-neutral-500">The backend did not return this organization or the request failed.</p>
+                </div>
             </div>
         );
     }
@@ -205,7 +222,7 @@ export default function OrganizationDetails() {
                                 </div>
                                 <div>
                                     <p className="text-[9px] md:text-[10px] font-black uppercase tracking-widest text-neutral-400">Avg Utilization</p>
-                                    <p className="text-xl md:text-2xl font-black dark:text-white">92.4%</p>
+                                    <p className="text-xl md:text-2xl font-black dark:text-white">{org.status}</p>
                                 </div>
                             </div>
                         </div>
@@ -256,24 +273,17 @@ export default function OrganizationDetails() {
                                             <div className="w-6 h-6 rounded bg-neutral-50 dark:bg-neutral-800 flex items-center justify-center shrink-0">
                                                 <MapPin size={12} className="text-primary-600" />
                                             </div>
-                                            <span className="line-clamp-2">{unit.address}</span>
+                                            <span className="line-clamp-2">{unit.address || "No address provided"}</span>
                                         </div>
                                     </div>
                                     <div className="absolute top-0 right-0 p-6 opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-0 translate-x-4">
                                         <ArrowRight size={20} className="text-primary-600" />
                                     </div>
-                                    <div className="mt-8 pt-6 border-t border-neutral-50 dark:border-neutral-800 flex items-center justify-between">
-                                        <div className="flex -space-x-2">
-                                            {[1, 2, 3].map(i => (
-                                                <div key={i} className="w-6 h-6 rounded-full bg-neutral-100 border-2 border-white dark:border-neutral-900 overflow-hidden">
-                                                    <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=u${i}`} alt="user" />
-                                                </div>
-                                            ))}
-                                            <div className="w-6 h-6 rounded-full bg-primary-600 border-2 border-white dark:border-neutral-900 flex items-center justify-center text-[8px] font-black text-white">
-                                                +8
-                                            </div>
-                                        </div>
-                                        <span className="text-[10px] font-black uppercase tracking-tighter text-neutral-400">85 Active Drivers</span>
+                                    <div className="mt-8 pt-6 border-t border-neutral-50 dark:border-neutral-800 flex items-center justify-between gap-4">
+                                        <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                                            {unit.description || "No unit description provided"}
+                                        </p>
+                                        <span className="text-[10px] font-black uppercase tracking-tighter text-neutral-400">{unit.status}</span>
                                     </div>
                                 </motion.div>
                             ))}

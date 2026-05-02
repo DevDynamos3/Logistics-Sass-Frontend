@@ -11,16 +11,16 @@ export default {
       colors: {
         // Fleetra Brand Colors (Blue-focused)
         primary: {
-          50: '#f0fdf4',
-          100: '#dcfce7',
-          200: '#bbf7d0',
-          300: '#86efac',
-          400: '#4ade80',
-          500: '#22c55e',  // Main brand green
-          600: '#16a34a',
-          700: '#15803d',  // Dark green for headers
-          800: '#166534',
-          900: '#14532d',  // Deep green
+          50: '#f3fff7',
+          100: '#dbfce4',
+          200: '#b6f7c8',
+          300: '#7eeea2',
+          400: '#4ae176',
+          500: '#22c55e',
+          600: '#0f8a3c',
+          700: '#006e2f',
+          800: '#005321',
+          900: '#002109',
         },
         // Status colors for drivers
         status: {

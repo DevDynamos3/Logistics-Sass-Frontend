@@ -1,21 +1,43 @@
-import Navbar from "@/components/Navbar";
-import Hero from "@/components/Hero";
-import StatsBar from "@/components/StatsBar";
-import Features from "@/components/Features";
-import TrustSection from "@/components/TrustSection";
-import MapPreview from "@/components/MapPreview";
-import BottomTabBar from "@/components/BottomTabBar";
+"use client";
 
-export default function Home() {
-    return (
-        <main className="min-h-screen bg-white dark:bg-black font-sans selection:bg-primary-200 selection:text-primary-900">
-            <Navbar />
-            <Hero />
-            <StatsBar />
-            <Features />
-            <TrustSection />
-            <MapPreview />
-            <BottomTabBar />
-        </main>
-    );
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import SplashScreen from "@/components/SplashScreen";
+import { useAuth } from "@/context/AuthContext";
+import { hasCompletedOnboarding } from "@/lib/onboarding";
+
+const SPLASH_DELAY_MS = 1500;
+
+export default function HomePage() {
+    const { user, loading } = useAuth();
+    const router = useRouter();
+    const [delayComplete, setDelayComplete] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDelayComplete(true);
+        }, SPLASH_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    useEffect(() => {
+        if (!delayComplete || loading) {
+            return;
+        }
+
+        if (!user) {
+            router.replace("/auth");
+            return;
+        }
+
+        if (!hasCompletedOnboarding(user)) {
+            router.replace("/onboarding/step-1");
+            return;
+        }
+
+        router.replace("/app");
+    }, [delayComplete, loading, router, user]);
+
+    return <SplashScreen progress={delayComplete ? 100 : 85} />;
 }

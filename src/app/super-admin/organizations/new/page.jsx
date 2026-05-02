@@ -14,7 +14,7 @@ import {
     FileText
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { api } from "@/lib/api";
+import { logisticsApi } from "@/lib/logisticsApi";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -40,7 +40,11 @@ export default function RegisterOrganization() {
         e.preventDefault();
         setLoading(true);
         try {
-            await api.post("/Organization/register", formData);
+            await logisticsApi.registerOrganization({
+                ...formData,
+                secondaryPhone: formData.secondaryPhone || null,
+                profileImage: formData.profileImage || null,
+            });
             toast.success("Organization registered successfully!");
             router.push("/super-admin/organizations");
         } catch (error) {
