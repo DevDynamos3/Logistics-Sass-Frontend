@@ -43,7 +43,7 @@ export default function RegisterDriver() {
     useEffect(() => {
         const loadOrganizations = async () => {
             try {
-                const data = await logisticsApi.getOrganizations();
+                const data = await logisticsApi.getPublicOrganizations();
                 setOrganizations(data);
             } catch {
                 setOrganizations([]);

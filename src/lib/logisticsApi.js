@@ -26,16 +26,17 @@ const normalizeRoles = (payload) => {
 };
 
 export const logisticsApi = {
-    customerLogin: (payload) => api.post("/customers/login", payload),
-    driverLogin: (payload) => api.post("/drivers/login", payload),
-    login: async (payload, role = "customer") => (role === "driver" ? logisticsApi.driverLogin(payload) : logisticsApi.customerLogin(payload)),
-    registerCustomer: (payload) => api.post("/customers/register", payload),
-    registerDriver: (payload) => api.post("/drivers/register", payload),
+    login: (payload) => api.post("/account/login", payload),
+    registerCustomer: (payload) => api.post("/account/signup", payload),
+    registerDriver: (payload) => api.post("/account/driver-signup", payload),
     refreshToken: (refreshToken) => api.post("/account/refresh-token", { refreshToken }),
     verifyEmail: (payload) => api.post("/account/verify-email", payload),
     forgotPassword: (payload) => api.post("/account/forgot-password", payload),
     resetPassword: (payload) => api.post("/account/reset-password", payload),
     deleteCurrentAccount: () => api.delete("/account/me"),
+
+    getPublicOrganizations: () => api.get("/organizations/public"),
+    getPublicOrganizationUnits: (orgId) => api.get(`/organizations/${orgId}/units/public`),
 
     createDeliveryRequest: (payload) => api.post("/delivery-requests", payload),
     createLoadRequest: (payload) => api.post("/delivery-requests", payload),
@@ -51,6 +52,9 @@ export const logisticsApi = {
 
     createReview: (payload) => api.post("/reviews", payload),
 
+    getDriverHomeSummary: () => api.get("/drivers/me"),
+    getActiveDriverRide: () => api.get("/drivers/rides/active"),
+    goOffline: () => api.post("/drivers/offline"),
     updateDriverLocation: (payload) => api.post("/drivers/location", payload),
     getNearbyRequests: (radiusInMeters = 20000) => api.get(api.withQuery("/drivers/nearby-requests", { radiusInMeters })),
     respondToDeliveryRequest: (requestId, payload) => api.post(`/drivers/respond/${requestId}`, payload),
@@ -72,9 +76,6 @@ export const logisticsApi = {
     retryOutbox: (batchSize = 100) => api.post("/admin/outbox/retry", { batchSize }),
 
     async getOrganizationsWithDetails() {
-        return [];
-    },
-    async getOrganizations() {
         return [];
     },
     async getUnits() {

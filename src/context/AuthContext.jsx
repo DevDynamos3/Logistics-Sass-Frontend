@@ -26,8 +26,8 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(getInitialSession);
     const [loading] = useState(false);
 
-    const login = async (email, password, role = "customer") => {
-        const result = await logisticsApi.login({ email, password }, role);
+    const login = async (email, password) => {
+        const result = await logisticsApi.login({ email, password });
         const accessToken = result?.accessToken;
         const userData = logisticsApi.decodeAccessToken(accessToken);
         const session = {

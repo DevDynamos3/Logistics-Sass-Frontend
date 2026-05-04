@@ -150,7 +150,7 @@ export default function DriverDeliveryCompletedPage() {
                     Back to Jobs
                 </Link>
                 <Link
-                    href="/driver/earnings"
+                    href="/driver/wallet"
                     className="inline-flex w-full items-center justify-center rounded-xl bg-neutral-100 py-4 text-lg font-black text-neutral-800 transition active:scale-[0.98] dark:bg-neutral-800 dark:text-neutral-100"
                 >
                     View Earnings

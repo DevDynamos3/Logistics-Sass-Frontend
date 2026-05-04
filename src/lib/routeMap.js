@@ -1,7 +1,6 @@
 export const routeMap = {
     auth: [
         "/auth",
-        "/select-role",
         "/signup",
         "/signup/customer",
         "/signup/driver",
@@ -32,12 +31,9 @@ export const routeMap = {
     ],
     driver: [
         "/driver",
-        "/driver/nearby-requests",
-        "/driver/requests/[id]",
+        "/driver/requests",
         "/driver/rides/[id]",
         "/driver/wallet",
-        "/driver/earnings",
-        "/driver/withdraw",
         "/driver/profile",
         "/driver/profile/edit",
         "/driver/profile/verification-documents",

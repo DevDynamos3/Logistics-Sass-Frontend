@@ -1,9 +1,9 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { logisticsApi } from "@/lib/logisticsApi";
 import { toast } from "react-hot-toast";
 
@@ -27,26 +27,71 @@ function VerifyEmailContent() {
 
     const token = otp.join("").trim();
 
+    const focusInput = (index) => {
+        if (index < 0 || index >= OTP_LENGTH) return;
+        document.getElementById(`otp-${index}`)?.focus();
+    };
+
     const handleDigitChange = (index, value) => {
-        const digit = value.replace(/\D/g, "").slice(-1);
+        const digits = value.replace(/\D/g, "");
+        if (!digits) {
+            setOtp((prev) => {
+                const next = [...prev];
+                next[index] = "";
+                return next;
+            });
+            return;
+        }
+
+        if (digits.length > 1) {
+            setOtp((prev) => {
+                const next = [...prev];
+                for (let i = 0; i < digits.length && index + i < OTP_LENGTH; i += 1) {
+                    next[index + i] = digits[i];
+                }
+                return next;
+            });
+            focusInput(Math.min(index + digits.length, OTP_LENGTH - 1));
+            return;
+        }
+
         setOtp((prev) => {
             const next = [...prev];
-            next[index] = digit;
+            next[index] = digits;
             return next;
         });
 
-        if (digit && index < OTP_LENGTH - 1) {
-            const nextInput = document.getElementById(`otp-${index + 1}`);
-            nextInput?.focus();
+        if (index < OTP_LENGTH - 1) {
+            focusInput(index + 1);
         }
     };
 
     const handleKeyDown = (index, event) => {
         if (event.key === "Backspace" && !otp[index] && index > 0) {
-            const prevInput = document.getElementById(`otp-${index - 1}`);
-            prevInput?.focus();
+            focusInput(index - 1);
+        }
+        if (event.key === "ArrowLeft" && index > 0) {
+            event.preventDefault();
+            focusInput(index - 1);
+        }
+        if (event.key === "ArrowRight" && index < OTP_LENGTH - 1) {
+            event.preventDefault();
+            focusInput(index + 1);
         }
     };
+
+    const handlePaste = (index, event) => {
+        const pasted = (event.clipboardData?.getData("text") || "").replace(/\D/g, "");
+        if (!pasted) return;
+        event.preventDefault();
+        handleDigitChange(index, pasted.slice(0, OTP_LENGTH - index));
+    };
+
+    useEffect(() => {
+        if (!userId) {
+            toast.error("Missing userId. Open verification from your signup flow.");
+        }
+    }, [userId]);
 
     const handleVerify = async (event) => {
         event.preventDefault();
@@ -96,6 +141,15 @@ function VerifyEmailContent() {
                     </p>
                 </div>
 
+                {!userId && !verified && (
+                    <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
+                        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+                        <span>
+                            We could not find your registration session. Please <Link href="/signup" className="font-bold underline">sign up again</Link> to receive a new code.
+                        </span>
+                    </div>
+                )}
+
                 {!verified ? (
                     <form onSubmit={handleVerify} className="space-y-8">
                         <div className="grid grid-cols-6 gap-3">
@@ -109,6 +163,8 @@ function VerifyEmailContent() {
                                     value={otp[index]}
                                     onChange={(event) => handleDigitChange(index, event.target.value)}
                                     onKeyDown={(event) => handleKeyDown(index, event)}
+                                    onPaste={(event) => handlePaste(index, event)}
+                                    autoFocus={index === 0}
                                     className="aspect-square w-full rounded-xl border-0 bg-white text-center text-2xl font-black text-primary-700 shadow-sm outline-none ring-0 focus:ring-2 focus:ring-primary-500/40 dark:bg-neutral-900 dark:text-primary-300"
                                     placeholder="."
                                 />
@@ -118,7 +174,7 @@ function VerifyEmailContent() {
                         <div className="space-y-5">
                             <button
                                 type="submit"
-                                disabled={loading}
+                                disabled={loading || !userId || token.length !== OTP_LENGTH}
                                 className="w-full rounded-full bg-gradient-to-r from-primary-700 to-primary-500 py-5 text-sm font-black uppercase tracking-[0.14em] text-white shadow-lg shadow-primary-500/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70"
                             >
                                 {loading ? (
@@ -131,18 +187,12 @@ function VerifyEmailContent() {
                                 )}
                             </button>
 
-                            <div className="flex flex-col items-center gap-2 text-sm text-neutral-500">
-                                <div className="flex items-center gap-2">
-                                    <span>Did not receive the code?</span>
-                                    <span className="font-bold text-primary-700 dark:text-primary-300">00:45</span>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => toast("Resend endpoint is not currently exposed by backend.", { icon: "i" })}
-                                    className="font-bold text-neutral-700 transition hover:text-primary-700 dark:text-neutral-200 dark:hover:text-primary-300"
-                                >
-                                    Resend Code
-                                </button>
+                            <div className="text-center text-sm text-neutral-500">
+                                Did not receive the code? Check your spam folder, or{" "}
+                                <Link href="/signup" className="font-bold text-primary-700 hover:underline dark:text-primary-300">
+                                    register again
+                                </Link>
+                                .
                             </div>
                         </div>
                     </form>

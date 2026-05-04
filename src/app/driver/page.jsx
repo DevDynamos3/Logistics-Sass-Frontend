@@ -1,141 +1,211 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Loader2, MapPin, Navigation, Radio, RefreshCcw, Wallet } from "lucide-react";
+import { Award, CheckCircle2, Loader2, Star, Wallet } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { logisticsApi } from "@/lib/logisticsApi";
+import { useDriverLocation } from "@/lib/hooks/useDriverLocation";
+import { useBroadcastHub } from "@/lib/hooks/useBroadcastHub";
 
-const emptyLocation = { latitude: "", longitude: "", address: "", landmark: "", lga: "", state: "" };
-const money = (value, currency = "NGN") => new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 0 }).format(value || 0);
+const DriverMap = dynamic(() => import("@/components/DriverMap"), { ssr: false });
 
-export default function DriverDashboard() {
-    const [location, setLocation] = useState({ ...emptyLocation });
-    const [wallet, setWallet] = useState(null);
-    const [nearby, setNearby] = useState([]);
+const formatMoney = (amount, currency = "NGN") =>
+    new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount || 0);
+
+const formatDate = (iso) => {
+    if (!iso) return null;
+    try {
+        return new Date(iso).toLocaleDateString("en-NG", { year: "numeric", month: "long", day: "numeric" });
+    } catch {
+        return null;
+    }
+};
+
+export default function DriverHomePage() {
+    const [summary, setSummary] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [publishing, setPublishing] = useState(false);
-    const [lastUpdated, setLastUpdated] = useState("");
+    const [toggling, setToggling] = useState(false);
+    const [incomingCount, setIncomingCount] = useState(0);
 
-    const load = async () => {
+    const refresh = useCallback(async () => {
         try {
-            const [walletData, nearbyData] = await Promise.all([
-                logisticsApi.getDriverWallet().catch(() => null),
-                logisticsApi.getNearbyRequests().catch(() => []),
-            ]);
-            setWallet(walletData);
-            setNearby(nearbyData || []);
+            const data = await logisticsApi.getDriverHomeSummary();
+            setSummary(data);
         } catch (error) {
-            toast.error(error.message || "Could not load driver operations");
+            toast.error(error.message || "Could not load driver home");
         } finally {
             setLoading(false);
         }
-    };
-
-    useEffect(() => {
-        load();
     }, []);
 
-    const captureGps = async () => {
-        const position = await new Promise((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 }),
-        );
-        setLocation((current) => ({
-            ...current,
-            latitude: position.coords.latitude.toFixed(6),
-            longitude: position.coords.longitude.toFixed(6),
-        }));
-        toast.success("Coordinates captured.");
-    };
+    useEffect(() => {
+        refresh();
+    }, [refresh]);
 
-    const publishLocation = async (event) => {
-        event.preventDefault();
-        setPublishing(true);
+    const isOnline = !!summary?.isOnline;
+    const { coords } = useDriverLocation({ enabled: isOnline });
+
+    useBroadcastHub({
+        enabled: isOnline,
+        handlers: {
+            onDeliveryRequestCreated: () => setIncomingCount((c) => c + 1),
+            onDeliveryRequestCancelled: () => setIncomingCount((c) => Math.max(0, c - 1)),
+        },
+    });
+
+    const goOnline = async () => {
+        if (typeof navigator === "undefined" || !navigator.geolocation) {
+            toast.error("Geolocation is not available on this device.");
+            return;
+        }
+        setToggling(true);
         try {
+            const pos = await new Promise((resolve, reject) =>
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 12000,
+                }),
+            );
             await logisticsApi.updateDriverLocation({
-                latitude: Number(location.latitude),
-                longitude: Number(location.longitude),
-                address: location.address,
-                landmark: location.landmark || null,
-                lga: location.lga || null,
-                state: location.state || null,
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                address: "Live GPS",
+                landmark: null,
+                lga: null,
+                state: null,
             });
-            setLastUpdated(new Date().toLocaleTimeString("en-NG", { timeStyle: "short" }));
-            toast.success("Availability location published.");
-            await load();
+            toast.success("You're online. Receiving live load requests.");
+            await refresh();
         } catch (error) {
-            toast.error(error.message || "Could not publish location");
+            toast.error(error.message || "Could not go online");
         } finally {
-            setPublishing(false);
+            setToggling(false);
         }
     };
 
+    const goOffline = async () => {
+        setToggling(true);
+        try {
+            await logisticsApi.goOffline();
+            toast.success("You're now offline.");
+            await refresh();
+        } catch (error) {
+            toast.error(error.message || "Could not go offline");
+        } finally {
+            setToggling(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                <Loader2 className="animate-spin text-[#ff6b1a]" size={28} />
+            </div>
+        );
+    }
+
+    const lat = coords?.latitude ?? summary?.lastLocation?.latitude;
+    const lng = coords?.longitude ?? summary?.lastLocation?.longitude;
+    const address = summary?.lastLocation?.address;
+    const subscriptionEndsAt = formatDate(summary?.subscriptionEndsAtUtc);
+
     return (
-        <div className="mx-auto max-w-6xl space-y-6">
-            <section className="rounded-[32px] bg-[#111] p-6 text-white md:p-8">
-                <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#b7ff64]">Driver operations</p>
-                        <h1 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">Go online, scan requests, earn into wallet.</h1>
-                        <p className="mt-3 text-sm text-white/70">Last location update: {lastUpdated || "not published this session"}</p>
-                    </div>
-                    <Link href="/driver/nearby-requests" className="inline-flex h-12 items-center justify-center rounded-2xl bg-[#b7ff64] px-6 text-xs font-black uppercase tracking-[0.16em] text-[#111]">
-                        Open nearby requests
-                    </Link>
+        <div className="space-y-5 px-4 pt-5">
+            <section className="rounded-full border border-neutral-200 bg-white p-1.5 shadow-sm">
+                <div className="grid grid-cols-2 gap-1">
+                    <button
+                        type="button"
+                        onClick={goOnline}
+                        disabled={toggling || isOnline}
+                        className={`flex h-11 items-center justify-center gap-2 rounded-full text-sm font-bold transition ${
+                            isOnline ? "bg-green-700 text-white" : "text-neutral-500"
+                        }`}
+                    >
+                        {isOnline ? <span className="h-2 w-2 rounded-full bg-green-300" /> : null}
+                        Online
+                    </button>
+                    <button
+                        type="button"
+                        onClick={goOffline}
+                        disabled={toggling || !isOnline}
+                        className={`flex h-11 items-center justify-center rounded-full text-sm font-bold transition ${
+                            !isOnline ? "bg-neutral-900 text-white" : "text-neutral-500"
+                        }`}
+                    >
+                        Offline
+                    </button>
                 </div>
             </section>
+            <p className="text-center text-sm text-neutral-500">
+                {isOnline
+                    ? `You are currently receiving live load requests${incomingCount ? ` · ${incomingCount} new` : ""}.`
+                    : "Tap Online to publish your location and start receiving loads."}
+            </p>
 
-            {loading ? (
-                <div className="flex min-h-[240px] items-center justify-center rounded-3xl bg-white dark:bg-neutral-900">
-                    <Loader2 className="animate-spin text-primary-600" size={28} />
-                </div>
-            ) : (
-                <div className="grid gap-6 lg:grid-cols-5">
-                    <section className="rounded-[28px] border border-neutral-100 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 lg:col-span-3">
-                        <div className="mb-5 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <Radio className="text-primary-600" />
-                                <h2 className="text-xl font-black dark:text-white">Availability location</h2>
-                            </div>
-                            <button onClick={captureGps} className="rounded-xl bg-neutral-100 p-3 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
-                                <Navigation size={16} />
-                            </button>
-                        </div>
-                        <form onSubmit={publishLocation} className="grid gap-3 md:grid-cols-2">
-                            {[
-                                ["address", "Current address"],
-                                ["landmark", "Landmark"],
-                                ["lga", "LGA"],
-                                ["state", "State"],
-                                ["latitude", "Latitude"],
-                                ["longitude", "Longitude"],
-                            ].map(([field, label]) => (
-                                <input key={field} required={["address", "latitude", "longitude"].includes(field)} type={["latitude", "longitude"].includes(field) ? "number" : "text"} step="any" value={location[field]} onChange={(e) => setLocation((current) => ({ ...current, [field]: e.target.value }))} placeholder={label} className="h-12 rounded-xl bg-neutral-50 px-4 text-sm font-semibold outline-none focus:ring-2 focus:ring-primary-200 dark:bg-neutral-800" />
-                            ))}
-                            <button disabled={publishing} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-primary-600 text-xs font-black uppercase tracking-[0.14em] text-white disabled:opacity-60 md:col-span-2">
-                                {publishing ? <Loader2 className="animate-spin" size={16} /> : <><CheckCircle2 size={16} /> Publish online status</>}
-                            </button>
-                        </form>
-                    </section>
-
-                    <aside className="space-y-4 lg:col-span-2">
-                        <section className="rounded-[28px] border border-neutral-100 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-                            <Wallet className="text-primary-600" />
-                            <p className="mt-4 text-[11px] font-black uppercase tracking-[0.14em] text-neutral-400">Wallet balance</p>
-                            <p className="mt-1 text-4xl font-black dark:text-white">{money(wallet?.balance, wallet?.currency || "NGN")}</p>
-                            <Link href="/driver/wallet" className="mt-4 inline-flex text-sm font-black text-primary-700 dark:text-primary-300">Open wallet</Link>
-                        </section>
-                        <section className="rounded-[28px] border border-neutral-100 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-                            <div className="flex items-center justify-between">
-                                <h2 className="font-black dark:text-white">Nearby request count</h2>
-                                <button onClick={load}><RefreshCcw size={16} /></button>
-                            </div>
-                            <p className="mt-3 text-5xl font-black text-primary-700">{nearby.length}</p>
-                            <p className="mt-1 text-sm text-neutral-500">Polling fallback from `/api/drivers/nearby-requests`.</p>
-                        </section>
-                    </aside>
-                </div>
+            {summary?.subscriptionActive && (
+                <section className="flex items-center gap-3 rounded-2xl bg-orange-100/70 p-4">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ff6b1a] text-white">
+                        <Award size={20} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-base font-bold text-neutral-900">Premium Status</p>
+                        <p className="text-sm text-neutral-600">
+                            {subscriptionEndsAt ? `Active until ${subscriptionEndsAt}` : "Active"}
+                        </p>
+                    </div>
+                </section>
             )}
+
+            {(lat != null && lng != null) && (
+                <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+                    <DriverMap
+                        latitude={lat}
+                        longitude={lng}
+                        address={address}
+                        height={220}
+                        showPulse={isOnline}
+                    />
+                </section>
+            )}
+
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+                <div className="flex items-start justify-between">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-500">Available Balance</p>
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-[#ff6b1a]">
+                        <Wallet size={16} />
+                    </div>
+                </div>
+                <p className="mt-2 text-3xl font-black tracking-tight">{formatMoney(summary?.walletBalance, summary?.currency)}</p>
+                <Link
+                    href="/driver/wallet"
+                    className="mt-5 flex h-12 items-center justify-center gap-2 rounded-xl bg-[#ff6b1a] text-sm font-bold text-white shadow-[0_0_20px_rgba(255,107,26,0.35)] transition hover:brightness-110"
+                >
+                    <Wallet size={16} /> Withdraw Funds
+                </Link>
+            </section>
+
+            <section className="grid grid-cols-1 gap-3">
+                <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100 text-green-700">
+                        <CheckCircle2 size={20} />
+                    </div>
+                    <div>
+                        <p className="text-xl font-black">{summary?.totalJobsCompleted ?? 0}</p>
+                        <p className="text-xs text-neutral-500">Completed Loads</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-100 text-[#ff6b1a]">
+                        <Star size={20} />
+                    </div>
+                    <div>
+                        <p className="text-xl font-black">{(summary?.averageRating || 0).toFixed(1)}</p>
+                        <p className="text-xs text-neutral-500">Driver Rating</p>
+                    </div>
+                </div>
+            </section>
         </div>
     );
 }

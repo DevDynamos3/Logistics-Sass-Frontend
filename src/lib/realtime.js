@@ -1,6 +1,8 @@
-import { API_ORIGIN } from "@/lib/api";
+import { HubConnectionBuilder, HttpTransportType, LogLevel } from "@microsoft/signalr";
+import Cookies from "js-cookie";
+import { ACCESS_TOKEN_COOKIE, API_ORIGIN } from "@/lib/api";
 
-export const HUBS = {
+export const HUB_PATHS = {
     broadcast: "/hubs/broadcast",
     ride: "/hubs/ride",
 };
@@ -20,10 +22,16 @@ export const rideEvents = [
     "WalletCredited",
 ];
 
-export const buildHubUrl = (hubPath, accessToken) => {
-    const url = new URL(hubPath, API_ORIGIN);
-    if (accessToken) url.searchParams.set("access_token", accessToken);
-    return url.toString();
+export const buildHub = (hubPath) => {
+    const url = new URL(hubPath, API_ORIGIN).toString();
+    return new HubConnectionBuilder()
+        .withUrl(url, {
+            accessTokenFactory: () => Cookies.get(ACCESS_TOKEN_COOKIE) || "",
+            transport: HttpTransportType.WebSockets | HttpTransportType.LongPolling,
+        })
+        .withAutomaticReconnect()
+        .configureLogging(LogLevel.Warning)
+        .build();
 };
 
 export const realtimeGroups = {
@@ -35,13 +43,6 @@ export const realtimeGroups = {
 };
 
 export const bindHubEvents = (connection, handlers = {}) => {
-    Object.entries(handlers).forEach(([eventName, handler]) => {
-        connection?.on?.(eventName, handler);
-    });
-
-    return () => {
-        Object.entries(handlers).forEach(([eventName, handler]) => {
-            connection?.off?.(eventName, handler);
-        });
-    };
+    Object.entries(handlers).forEach(([eventName, handler]) => connection?.on?.(eventName, handler));
+    return () => Object.entries(handlers).forEach(([eventName, handler]) => connection?.off?.(eventName, handler));
 };

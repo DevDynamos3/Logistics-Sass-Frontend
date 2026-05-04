@@ -1,15 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, Headset, Loader2, Lock, Eye, EyeOff, Shield, BadgeCheck, Network, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Loader2, Mail, Truck } from "lucide-react";
 import Link from "next/link";
-import { useAuth } from "@/context/AuthContext";
-import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
-import RouteGuard from "@/components/RouteGuard";
-import BackButton from "@/components/BackButton";
+import { toast } from "react-hot-toast";
+import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/auth";
+import RouteGuard from "@/components/RouteGuard";
 
 export default function LoginPage() {
     const { login } = useAuth();
@@ -17,181 +15,101 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [role, setRole] = useState("customer");
     const [showPassword, setShowPassword] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
-            const session = await login(email, password, role);
-            toast.success("Welcome back to Fleetra!");
+            const session = await login(email, password);
+            toast.success("Welcome back to LoadLink");
             router.push(getDashboardRoute(session));
         } catch (error) {
-            toast.error(error.message || "Failed to login");
+            toast.error(error.message || "Failed to sign in");
         } finally {
             setLoading(false);
         }
     };
 
-    const inputClasses = "w-full h-14 rounded-xl border-none bg-[#f1f3ff] px-4 text-sm font-medium text-[#141b2b] outline-none transition placeholder:text-[#3d4a3d]/40 focus:ring-2 focus:ring-[#006e2f]/40";
-
     return (
         <RouteGuard redirectAuthenticatedToDashboard>
-            <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#f8fbe9_0%,#f8fafc_35%,#f5f7fb_100%)] px-3 sm:px-6 py-10 text-[#141b2b]">
-                <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                    <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#22c55e]/10 blur-3xl" />
-                    <div className="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#e9edff] blur-3xl" />
-                </div>
-
-                <main className="relative z-10 flex w-full max-w-md flex-col items-center justify-center">
-                    <div className="w-full flex justify-start mb-6">
-                        <BackButton />
+            <main className="flex min-h-screen items-center justify-center bg-black px-4 py-8 text-white">
+                <div className="w-full max-w-sm">
+                    <div className="mb-8 flex flex-col items-center text-center">
+                        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1a1a1a]">
+                            <Truck className="text-[#ff6b1a]" size={28} strokeWidth={2.4} />
+                        </div>
+                        <h1 className="text-3xl font-black tracking-tight">LoadLink</h1>
+                        <p className="mt-2 text-sm text-neutral-400">
+                            Welcome back, driver. Let&apos;s get you on the road.
+                        </p>
                     </div>
-                    <div className="w-full rounded-[32px] border border-white/70 bg-[#f9f9ff]/95 p-3 sm:p-8 shadow-[0_24px_60px_rgba(17,24,39,0.08)] backdrop-blur md:p-10">
-                        <div className="mb-16 flex items-end justify-between">
-                            <span className="text-2xl font-black tracking-tighter text-[#006e2f]">Fleetra</span>
-                            <span className="pb-1 text-[10px] font-bold uppercase tracking-widest text-[#3d4a3d]">
-                                Customer Portal
-                            </span>
-                        </div>
 
-                        <div className="mb-10">
-                            <h2 className="mb-2 text-[2.5rem] font-black leading-tight tracking-tight text-[#141b2b]">
-                                Welcome back
-                            </h2>
-                            <p className="text-base font-medium text-[#3d4a3d]">Sign in to manage your shipments</p>
-                        </div>
-
-                        <motion.form
-                            initial={{ y: 20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            transition={{ delay: 0.1 }}
-                            onSubmit={handleSubmit}
-                            className="space-y-6"
-                        >
-                            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#eef3f1] p-1">
-                                {[
-                                    { id: "customer", label: "Customer" },
-                                    { id: "driver", label: "Driver" },
-                                ].map((item) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => setRole(item.id)}
-                                        className={`h-11 rounded-lg text-xs font-black uppercase tracking-[0.14em] transition ${
-                                            role === item.id ? "bg-white text-[#006e2f] shadow-sm" : "text-[#3d4a3d]"
-                                        }`}
-                                    >
-                                        {item.label}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="space-y-2">
-                                <label className="block px-1 text-[11px] font-bold uppercase tracking-widest text-[#3d4a3d]">
-                                    Email Address
-                                </label>
+                    <div className="rounded-2xl border border-neutral-800 bg-[#0e0e0e] p-5">
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="mb-2 block text-xs font-semibold text-neutral-300">Email Address</label>
                                 <div className="relative">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[#3d4a3d]/50">
-                                        <Mail size={18} />
-                                    </div>
+                                    <Mail size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500" />
                                     <input
                                         type="email"
                                         required
-                                        placeholder="name@company.com"
+                                        autoComplete="email"
+                                        placeholder="driver@loadlink.com"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        className={`${inputClasses} pl-12`}
+                                        className="h-11 w-full rounded-xl border border-neutral-800 bg-transparent pl-11 pr-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#ff6b1a]"
                                     />
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between px-1">
-                                    <label className="text-[11px] font-bold uppercase tracking-widest text-[#3d4a3d]">
-                                        Password
-                                    </label>
-                                    <Link
-                                        href="/forgot-password"
-                                        className="text-[11px] font-bold uppercase tracking-widest text-[#006e2f] transition-colors hover:text-[#005321]"
-                                    >
+                            <div>
+                                <div className="mb-2 flex items-center justify-between">
+                                    <label className="text-xs font-semibold text-neutral-300">Password</label>
+                                    <Link href="/forgot-password" className="text-xs font-semibold text-[#ff6b1a] hover:underline">
                                         Forgot Password?
                                     </Link>
                                 </div>
                                 <div className="relative">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[#3d4a3d]/50">
-                                        <Lock size={18} />
-                                    </div>
+                                    <Lock size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500" />
                                     <input
                                         type={showPassword ? "text" : "password"}
                                         required
-                                        placeholder="********"
+                                        autoComplete="current-password"
+                                        placeholder="••••••••"
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
-                                        className={`${inputClasses} pl-12 pr-12`}
+                                        className="h-11 w-full rounded-xl border border-neutral-800 bg-transparent pl-11 pr-11 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#ff6b1a]"
                                     />
                                     <button
                                         type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#3d4a3d]/50 transition-colors hover:text-[#006e2f]"
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
                                     >
-                                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                     </button>
                                 </div>
                             </div>
 
-                            <motion.button
-                                whileTap={{ scale: 0.98 }}
+                            <button
+                                type="submit"
                                 disabled={loading}
-                                className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#006e2f] to-[#22c55e] text-lg font-bold tracking-tight text-white shadow-lg shadow-[#006e2f]/20 transition-all hover:shadow-xl hover:shadow-[#006e2f]/30 disabled:opacity-70"
+                                className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#ff6b1a] text-sm font-bold text-white shadow-[0_0_24px_rgba(255,107,26,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                                {loading ? (
-                                    <Loader2 className="animate-spin" size={20} />
-                                ) : (
-                                    <>
-                                        Sign In
-                                        <ArrowRight size={20} />
-                                    </>
-                                )}
-                            </motion.button>
-                        </motion.form>
-
-                        <div className="mt-10 space-y-4">
-                            <p className="text-center text-sm font-medium text-[#3d4a3d]">
-                                Don&apos;t have an account?
-                            </p>
-                            <div className="grid grid-cols-2 gap-4">
-                                <Link 
-                                    href="/signup/customer" 
-                                    className="flex items-center justify-center rounded-xl border border-[#006e2f]/20 bg-white py-3 text-xs font-bold text-[#006e2f] transition-all hover:bg-[#006e2f] hover:text-white"
-                                >
-                                    Customer Sign up
-                                </Link>
-                                <Link 
-                                    href="/select-role?role=driver" 
-                                    className="flex items-center justify-center rounded-xl border border-[#006e2f]/20 bg-white py-3 text-xs font-bold text-[#006e2f] transition-all hover:bg-[#006e2f] hover:text-white"
-                                >
-                                    Driver Sign up
-                                </Link>
-                            </div>
-                        </div>
-
-                        <div className="mt-12 flex items-center gap-8 opacity-20 grayscale">
-                            <Shield size={22} />
-                            <BadgeCheck size={22} />
-                            <Network size={22} />
-                        </div>
+                                {loading ? <Loader2 size={18} className="animate-spin" /> : <>Log In <ArrowRight size={16} /></>}
+                            </button>
+                        </form>
                     </div>
-                </main>
 
-                <div className="fixed bottom-8 right-8 z-50">
-                    <button className="group flex items-center gap-3 rounded-full border border-[#bccbb9]/30 bg-white px-6 py-4 shadow-2xl transition-all hover:bg-[#f1f3ff] active:scale-95">
-                        <div className="h-2 w-2 animate-pulse rounded-full bg-[#006e2f]" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-[#141b2b]">Live Support</span>
-                        <Headset size={18} className="text-[#006e2f] transition-transform group-hover:translate-x-1" />
-                    </button>
+                    <p className="mt-6 text-center text-sm text-neutral-400">
+                        Don&apos;t have an account?{" "}
+                        <Link href="/signup" className="font-bold text-[#ff6b1a] hover:underline">
+                            Sign up
+                        </Link>
+                    </p>
                 </div>
-            </div>
+            </main>
         </RouteGuard>
     );
 }

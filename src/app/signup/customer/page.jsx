@@ -1,17 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
-import {
-    Mail, Mail as UserIcon, Lock, ArrowRight, Loader2, Phone, User,
-    ShieldCheck, Eye, EyeOff
-} from "lucide-react";
 import Link from "next/link";
-import { useAuth } from "@/context/AuthContext";
-import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, HelpCircle, Loader2, Lock, Mail, Phone, Truck, User } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { useAuth } from "@/context/AuthContext";
 import RouteGuard from "@/components/RouteGuard";
-import BackButton from "@/components/BackButton";
+
+const FIELD_LABEL = "mb-1.5 block text-xs font-semibold text-neutral-300";
+const FIELD_INPUT = "h-11 w-full rounded-xl border border-neutral-800 bg-transparent pl-11 pr-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#ff6b1a]";
+const FIELD_ICON = "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500";
 
 export default function CustomerSignupPage() {
     const { signup } = useAuth();
@@ -19,175 +18,162 @@ export default function CustomerSignupPage() {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
-    const [formData, setFormData] = useState({
-        email: "",
-        password: "",
+    const [form, setForm] = useState({
         fullName: "",
+        email: "",
         phoneNumber: "",
+        password: "",
     });
 
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
+    const handleChange = (event) => setForm((prev) => ({ ...prev, [event.target.name]: event.target.value }));
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    const handleSubmit = async (event) => {
+        event.preventDefault();
         setLoading(true);
         try {
-            const result = await signup({
-                email: formData.email,
-                password: formData.password,
-                fullName: formData.fullName,
-                phoneNumber: formData.phoneNumber
-            });
-
+            const result = await signup(form);
             const userId = result?.customerId || result?.userId;
-            const token = result?.token;
-
-            toast.success("Account created. Verifying your email next.");
-            if (userId && token) {
-                router.push(`/verify-email?userId=${encodeURIComponent(userId)}&token=${encodeURIComponent(token)}`);
+            if (userId) {
+                toast.success("Account created. Check your email for the 6-digit code.");
+                router.push(`/verify-email?userId=${encodeURIComponent(userId)}&email=${encodeURIComponent(form.email)}`);
                 return;
             }
-
+            toast.success("Account created. Please sign in.");
             router.push("/login");
         } catch (error) {
-            toast.error(error.message || "Signup failed");
+            toast.error(error.message || "Sign-up failed");
         } finally {
             setLoading(false);
         }
     };
 
-    const inputClasses = "w-full h-14 rounded-2xl border border-gray-200 bg-white pl-14 pr-4 text-sm font-medium text-gray-900 outline-none transition focus:border-[#006e2f] focus:ring-4 focus:ring-[#22c55e]/15";
-    const iconClasses = "text-gray-400 group-focus-within:text-[#006e2f] transition-colors";
-
     return (
         <RouteGuard redirectAuthenticatedToDashboard>
-            <main className="relative min-h-screen overflow-hidden bg-[#f8fafc] px-4 py-12 text-gray-900 md:px-8">
-                <div className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-[#22c55e]/5 blur-[110px]" />
-                <div className="pointer-events-none absolute right-0 top-24 h-80 w-80 rounded-full bg-blue-50/50 blur-[120px]" />
+            <main className="flex min-h-screen flex-col bg-black text-white">
+                <header className="flex items-center justify-between border-b border-neutral-900 px-5 py-4">
+                    <button
+                        type="button"
+                        onClick={() => router.back()}
+                        className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-900"
+                        aria-label="Back"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+                    <span className="flex items-center gap-2 text-[#ff6b1a]">
+                        <Truck size={18} strokeWidth={2.4} />
+                        <span className="text-base font-black tracking-tight">LoadLink</span>
+                    </span>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-500">
+                        <HelpCircle size={18} />
+                    </span>
+                </header>
 
-                <div className="mx-auto flex w-full max-w-[500px] flex-col items-center">
-                    <div className="w-full flex justify-start mb-8">
-                        <BackButton />
+                <div className="px-5 pt-5">
+                    <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-[#ff6b1a]">Step 2 of 3</span>
+                        <span className="font-medium text-neutral-400">Customer Details</span>
                     </div>
-                    <section className="w-full rounded-[32px] border border-gray-100 bg-white p-6 shadow-[0_20px_50px_rgba(0,0,0,0.04)] md:p-10">
-                        <div className="mb-10 flex flex-col items-center text-center">
-                            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f1f8f3] text-[#006e2f]">
-                                <UserIcon size={24} />
-                            </div>
-                            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#006e2f]">
-                                Account Registration
-                            </p>
-                            <h1 className="mt-3 text-3xl font-black tracking-tight text-gray-900">
-                                Customer Signup
-                            </h1>
-                            <p className="mt-3 text-sm leading-6 text-gray-500">
-                                Enter your professional details below to access the Fleetra logistics platform.
-                            </p>
-                        </div>
+                    <div className="mt-2 h-1 overflow-hidden rounded-full bg-neutral-900">
+                        <div className="h-full w-2/3 rounded-full bg-[#ff6b1a]" />
+                    </div>
+                </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-5">
-                            <div className="space-y-4">
-                                <div className="relative group">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-5">
-                                        <User size={18} className={iconClasses} />
-                                    </div>
+                <section className="flex-1 px-5 py-6">
+                    <div className="mx-auto max-w-md rounded-2xl border border-neutral-900 bg-[#0c0c0c] p-5">
+                        <h1 className="text-2xl font-black tracking-tight">Customer Registration</h1>
+                        <p className="mt-2 text-sm text-neutral-400">Complete your profile to start booking deliveries.</p>
+
+                        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                            <div>
+                                <label className={FIELD_LABEL}>Full Name</label>
+                                <div className="relative">
+                                    <User size={16} className={FIELD_ICON} />
                                     <input
                                         name="fullName"
                                         required
-                                        value={formData.fullName}
+                                        value={form.fullName}
                                         onChange={handleChange}
-                                        placeholder="Full Name"
-                                        className={inputClasses}
+                                        placeholder="Your full name"
+                                        className={FIELD_INPUT}
                                     />
                                 </div>
+                            </div>
 
-                                <div className="relative group">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-5">
-                                        <Mail size={18} className={iconClasses} />
-                                    </div>
+                            <div>
+                                <label className={FIELD_LABEL}>Email Address</label>
+                                <div className="relative">
+                                    <Mail size={16} className={FIELD_ICON} />
                                     <input
                                         name="email"
                                         type="email"
                                         required
-                                        value={formData.email}
+                                        autoComplete="email"
+                                        value={form.email}
                                         onChange={handleChange}
-                                        placeholder="Email Address"
-                                        className={inputClasses}
+                                        placeholder="customer@example.com"
+                                        className={FIELD_INPUT}
                                     />
                                 </div>
+                            </div>
 
-                                <div className="relative group">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-5">
-                                        <Phone size={18} className={iconClasses} />
-                                    </div>
+                            <div>
+                                <label className={FIELD_LABEL}>Phone Number</label>
+                                <div className="relative">
+                                    <Phone size={16} className={FIELD_ICON} />
                                     <input
                                         name="phoneNumber"
                                         required
-                                        value={formData.phoneNumber}
+                                        autoComplete="tel"
+                                        value={form.phoneNumber}
                                         onChange={handleChange}
-                                        placeholder="Phone Number"
-                                        className={inputClasses}
+                                        placeholder="+234 800 000 0000"
+                                        className={FIELD_INPUT}
                                     />
                                 </div>
+                            </div>
 
-                                <div className="relative group">
-                                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-5">
-                                        <Lock size={18} className={iconClasses} />
-                                    </div>
+                            <div>
+                                <label className={FIELD_LABEL}>Password</label>
+                                <div className="relative">
+                                    <Lock size={16} className={FIELD_ICON} />
                                     <input
                                         name="password"
                                         type={showPassword ? "text" : "password"}
                                         required
-                                        value={formData.password}
+                                        autoComplete="new-password"
+                                        value={form.password}
                                         onChange={handleChange}
-                                        placeholder="Password"
-                                        className={`${inputClasses} pr-14`}
+                                        placeholder="At least 4 characters"
+                                        className={`${FIELD_INPUT} pr-11`}
                                     />
                                     <button
                                         type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute inset-y-0 right-0 flex items-center pr-5 text-gray-400 transition-colors hover:text-[#006e2f]"
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
                                     >
-                                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                     </button>
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl bg-gray-50 px-4 py-4 text-[11px] leading-5 text-gray-500">
-                                By registering, you agree to the Fleetra <span className="font-bold text-gray-900 underline underline-offset-2">Terms of Service</span> and <span className="font-bold text-gray-900 underline underline-offset-2">Privacy Policy</span>.
-                            </div>
-
-                            <motion.button
-                                whileTap={{ scale: 0.99 }}
+                            <button
+                                type="submit"
                                 disabled={loading}
-                                className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#111111] text-xs font-black uppercase tracking-[0.2em] text-[#b7ff64] shadow-xl transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#ff6b1a] text-sm font-bold text-white shadow-[0_0_24px_rgba(255,107,26,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                                {loading ? (
-                                    <Loader2 className="animate-spin" size={18} />
-                                ) : (
-                                    <>
-                                        Complete Registration
-                                        <ArrowRight size={18} strokeWidth={3} />
-                                    </>
-                                )}
-                            </motion.button>
+                                {loading ? <Loader2 size={18} className="animate-spin" /> : <>Register as Customer <ArrowRight size={16} /></>}
+                            </button>
                         </form>
+                    </div>
 
-                        <div className="mt-10 flex flex-col items-center gap-4 border-t border-gray-50 pt-8">
-                            <p className="text-sm text-gray-500">
-                                Already have an account?{" "}
-                                <Link href="/login" className="font-bold text-[#006e2f] hover:underline">
-                                    Sign In
-                                </Link>
-                            </p>
-                            <Link href="/select-role" className="text-xs font-bold uppercase tracking-widest text-gray-400 transition hover:text-[#006e2f]">
-                                Back to role selection
-                            </Link>
-                        </div>
-                    </section>
-                </div>
+                    <p className="mx-auto mt-5 max-w-md text-center text-xs text-neutral-500">
+                        Already have an account?{" "}
+                        <Link href="/login" className="font-bold text-[#ff6b1a] hover:underline">
+                            Sign in
+                        </Link>
+                    </p>
+                </section>
             </main>
         </RouteGuard>
     );
