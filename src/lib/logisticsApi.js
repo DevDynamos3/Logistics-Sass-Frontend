@@ -35,6 +35,8 @@ export const logisticsApi = {
     resetPassword: (payload) => api.post("/account/reset-password", payload),
     deleteCurrentAccount: () => api.delete("/account/me"),
 
+    getCustomerHome: () => api.get("/customers/home"),
+
     getPublicOrganizations: () => api.get("/organizations/public"),
     getPublicOrganizationUnits: (orgId) => api.get(`/organizations/${orgId}/units/public`),
 

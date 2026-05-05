@@ -21,14 +21,11 @@
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-image:
-      linear-gradient(180deg,#f8fbe9_0%,#f8fafc_35%,#f5f7fb_100%);
+    background-image: none;
   }
 
   .dark body {
-    background-image:
-      radial-gradient(circle at top left, rgba(163, 255, 92, 0.10), transparent 24%),
-      linear-gradient(180deg, #050505 0%, #0b1205 22%, #0a0a0a 100%);
+    background-image: none;
   }
 
   /* Custom scrollbar */
