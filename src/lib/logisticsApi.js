@@ -40,11 +40,15 @@ export const logisticsApi = {
 
     createDeliveryRequest: (payload) => api.post("/delivery-requests", payload),
     createLoadRequest: (payload) => api.post("/delivery-requests", payload),
+    getDeliveryRequest: (id) => api.get(`/delivery-requests/${id}`),
     getDeliveryRequestResponses: (id) => api.get(`/delivery-requests/${id}/responses`),
     acceptDeliveryRequest: (id, driverId) => api.post(`/delivery-requests/${id}/accept/${driverId}`),
+    rejectDeliveryRequestResponse: (id, driverId) => api.post(`/delivery-requests/${id}/responses/${driverId}/reject`),
     cancelDeliveryRequest: (id, reason) => api.post(`/delivery-requests/${id}/cancel`, { reason }),
 
     payRide: (id, paymentPercentage) => api.post(`/rides/${id}/pay`, { paymentPercentage }),
+    getRide: (id) => api.get(`/rides/${id}`),
+    getActiveCustomerRide: () => api.get("/rides/active"),
     confirmRideDelivery: (id) => api.post(`/rides/${id}/confirm-delivery`),
     cancelRide: (id, reason) => api.post(`/rides/${id}/cancel`, { reason }),
     updateRideLocation: (id, payload) => api.post(`/rides/${id}/location`, payload),
